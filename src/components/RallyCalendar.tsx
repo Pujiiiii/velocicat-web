@@ -107,11 +107,60 @@ function formatDateCa(iso: string): string {
   return `${day} ${MONTHS_SHORT_CA[month]} ${year}`;
 }
 
+const COL_SPAN_CLASS: Record<number, string> = {
+  1: "col-span-1",
+  2: "col-span-2",
+  3: "col-span-3",
+  4: "col-span-4",
+  5: "col-span-5",
+  6: "col-span-6",
+  7: "col-span-7",
+};
+
+const SUB_GRID_COLS_CLASS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+  6: "grid-cols-6",
+  7: "grid-cols-7",
+};
+
+interface CalendarDayCell {
+  iso: string;
+  day: number;
+  year: number;
+  month: number;
+  isCurrentMonth: boolean;
+  events: CalendarEvent[];
+}
+
+type WeekSlot =
+  | {
+      type: "empty";
+      cell: CalendarDayCell;
+    }
+  | {
+      type: "event";
+      event: CalendarEvent;
+      days: CalendarDayCell[];
+      span: number;
+      continuesLeft: boolean;
+      continuesRight: boolean;
+    };
+
 function getEventTypeMeta(eventType?: string | null) {
   if (eventType === "rally_sprint") {
     return {
       label: "Rally-sprint",
-      pillClass: "bg-red-600 text-white border-l-4 border-yellow-400 hover:bg-red-700",
+      shortLabel: "Sprint",
+      tileClass: "bg-red-600 text-white hover:bg-red-700",
+      dayNumClass: "text-white/90",
+      todayBadgeClass: "bg-white text-red-700",
+      titleClass: "text-white",
+      chipClass: "bg-gray-950 text-yellow-400",
+      selectedRingClass: "ring-4 ring-inset ring-yellow-400",
       badgeClass: "bg-red-600 text-white",
       dotClass: "bg-red-600",
     };
@@ -119,14 +168,26 @@ function getEventTypeMeta(eventType?: string | null) {
   if (eventType === "pujada_costa") {
     return {
       label: "Pujada en costa",
-      pillClass: "bg-yellow-400 text-gray-950 border-l-4 border-red-600 hover:bg-yellow-300",
+      shortLabel: "Pujada",
+      tileClass: "bg-yellow-400 text-gray-950 hover:bg-yellow-300",
+      dayNumClass: "text-gray-950/90",
+      todayBadgeClass: "bg-red-600 text-white",
+      titleClass: "text-gray-950",
+      chipClass: "bg-red-600 text-white",
+      selectedRingClass: "ring-4 ring-inset ring-gray-950",
       badgeClass: "bg-yellow-400 text-red-900",
       dotClass: "bg-yellow-400",
     };
   }
   return {
     label: "Rally",
-    pillClass: "bg-gray-950 text-yellow-400 border-l-4 border-yellow-400 hover:bg-gray-800",
+    shortLabel: "Rally",
+    tileClass: "bg-gray-950 text-white hover:bg-gray-900",
+    dayNumClass: "text-yellow-400/90",
+    todayBadgeClass: "bg-red-600 text-white",
+    titleClass: "text-yellow-400",
+    chipClass: "bg-yellow-400 text-red-800",
+    selectedRingClass: "ring-4 ring-inset ring-yellow-400",
     badgeClass: "bg-gray-950 text-yellow-400",
     dotClass: "bg-gray-950",
   };
@@ -234,14 +295,7 @@ export default function RallyCalendar({
     const nextMonthYear = viewMonth === 11 ? viewYear + 1 : viewYear;
     const nextMonthIndex = viewMonth === 11 ? 0 : viewMonth + 1;
 
-    const cells: Array<{
-      iso: string;
-      day: number;
-      year: number;
-      month: number;
-      isCurrentMonth: boolean;
-      events: CalendarEvent[];
-    }> = [];
+    const cells: CalendarDayCell[] = [];
 
     for (let i = startOffset - 1; i >= 0; i--) {
       const day = daysInPrevMonth - i;
@@ -285,6 +339,49 @@ export default function RallyCalendar({
 
     return cells;
   }, [viewYear, viewMonth, sortedEvents]);
+
+  // Agrupem cada setmana (7 dies) fusionant en una sola casella els dies consecutius d'un mateix esdeveniment
+  const calendarWeeks = useMemo<WeekSlot[][]>(() => {
+    const weeks: WeekSlot[][] = [];
+
+    for (let w = 0; w < calendarDays.length; w += 7) {
+      const weekDays = calendarDays.slice(w, w + 7);
+      const slots: WeekSlot[] = [];
+      let i = 0;
+
+      while (i < weekDays.length) {
+        const primaryEvent = weekDays[i].events[0];
+        if (!primaryEvent) {
+          slots.push({ type: "empty", cell: weekDays[i] });
+          i += 1;
+          continue;
+        }
+
+        let j = i + 1;
+        while (j < weekDays.length && weekDays[j].events[0]?.id === primaryEvent.id) {
+          j += 1;
+        }
+
+        const spanDays = weekDays.slice(i, j);
+        const evStart = (primaryEvent.start_date || "").slice(0, 10);
+        const evEnd = (primaryEvent.end_date || primaryEvent.start_date || "").slice(0, 10);
+
+        slots.push({
+          type: "event",
+          event: primaryEvent,
+          days: spanDays,
+          span: spanDays.length,
+          continuesLeft: Boolean(evStart && evStart < spanDays[0].iso),
+          continuesRight: Boolean(evEnd && evEnd > spanDays[spanDays.length - 1].iso),
+        });
+        i = j;
+      }
+
+      weeks.push(slots);
+    }
+
+    return weeks;
+  }, [calendarDays]);
 
   // Rangs d'anys disponibles al desplegable
   const availableYears = useMemo(() => {
@@ -571,75 +668,122 @@ export default function RallyCalendar({
           ))}
         </div>
 
-        {/* Cel·les dels dies */}
-        <div className="grid grid-cols-7 gap-px bg-gray-200">
-          {calendarDays.map((cell) => {
-            const isToday = cell.iso === todayIso;
-            const hasEvents = cell.events.length > 0;
+        {/* Cel·les dels dies agrupades per setmana (dies d'un mateix esdeveniment fusionats en una sola casella) */}
+        <div className="flex flex-col gap-px bg-gray-200">
+          {calendarWeeks.map((weekSlots, weekIdx) => (
+            <div key={weekIdx} className="grid grid-cols-7 gap-px bg-gray-200">
+              {weekSlots.map((slot) => {
+                if (slot.type === "empty") {
+                  const { cell } = slot;
+                  const isToday = cell.iso === todayIso;
 
-            return (
-              <div
-                key={cell.iso}
-                className={`min-h-[78px] sm:min-h-[116px] p-1 sm:p-2 flex flex-col transition ${
-                  cell.isCurrentMonth
-                    ? hasEvents
-                      ? "bg-yellow-50/40"
-                      : "bg-white"
-                    : "bg-gray-50/90 text-gray-400"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full text-xs sm:text-sm font-black ${
-                      isToday
-                        ? "bg-red-600 text-white shadow-sm"
-                        : cell.isCurrentMonth
-                        ? hasEvents
-                          ? "text-gray-950"
-                          : "text-gray-700"
-                        : "text-gray-400"
-                    }`}
-                  >
-                    {cell.day}
-                  </span>
-                  {hasEvents && (
-                    <span className="hidden sm:inline-block h-2 w-2 rounded-full bg-red-600" aria-hidden="true" />
-                  )}
-                </div>
-
-                {/* Proves del dia */}
-                <div className="mt-1 flex flex-col gap-1">
-                  {cell.events.map((ev) => {
-                    const meta = getEventTypeMeta(ev.event_type);
-                    const isSelected = activeEvent?.id === ev.id;
-                    const isPast = (ev.end_date || ev.start_date) < todayIso;
-
-                    return (
-                      <button
-                        key={`${cell.iso}-${ev.id}`}
-                        type="button"
-                        onClick={() => {
-                          if (!cell.isCurrentMonth) {
-                            jumpToMonth(cell.year, cell.month, ev.id);
-                          } else {
-                            setSelectedEventId(ev.id);
-                          }
-                        }}
-                        title={`${ev.name} (${meta.label})`}
-                        className={`w-full rounded-md px-1.5 py-1 text-left text-[10px] sm:text-xs font-black uppercase leading-tight transition shadow-sm truncate ${
-                          meta.pillClass
-                        } ${isSelected ? "ring-2 ring-red-600 ring-offset-1" : ""} ${
-                          isPast ? "opacity-70" : ""
+                  return (
+                    <div
+                      key={cell.iso}
+                      className={`col-span-1 min-h-[86px] sm:min-h-[124px] p-1.5 sm:p-2.5 flex flex-col ${
+                        cell.isCurrentMonth ? "bg-white" : "bg-gray-50/90 text-gray-400"
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full text-xs sm:text-sm font-black ${
+                          isToday
+                            ? "bg-red-600 text-white shadow-sm"
+                            : cell.isCurrentMonth
+                            ? "text-gray-700"
+                            : "text-gray-400"
                         }`}
                       >
-                        <span className="truncate block">{ev.name.trim()}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+                        {cell.day}
+                      </span>
+                    </div>
+                  );
+                }
+
+                const { event: ev, days, span, continuesLeft, continuesRight } = slot;
+                const meta = getEventTypeMeta(ev.event_type);
+                const isSelected = activeEvent?.id === ev.id;
+                const isPast = (ev.end_date || ev.start_date) < todayIso;
+                const hasCurrentMonthDay = days.some((d) => d.isCurrentMonth);
+                const targetDay = days.find((d) => d.isCurrentMonth) || days[0];
+
+                return (
+                  <button
+                    key={`${days[0].iso}-${ev.id}`}
+                    type="button"
+                    onClick={() => {
+                      if (!hasCurrentMonthDay) {
+                        jumpToMonth(targetDay.year, targetDay.month, ev.id);
+                      } else {
+                        setSelectedEventId(ev.id);
+                      }
+                    }}
+                    title={`${ev.name.trim()} (${meta.label})`}
+                    className={`${COL_SPAN_CLASS[span]} min-h-[86px] sm:min-h-[124px] p-1.5 sm:p-3 flex flex-col justify-between text-left transition cursor-pointer relative overflow-hidden focus:outline-none focus:ring-4 focus:ring-inset focus:ring-yellow-400 ${
+                      meta.tileClass
+                    } ${isSelected ? meta.selectedRingClass : ""} ${
+                      !hasCurrentMonthDay ? "opacity-65 hover:opacity-95" : isPast ? "opacity-85 hover:opacity-100" : ""
+                    }`}
+                  >
+                    {/* Números dels dies alineats amb les seves columnes */}
+                    <div className={`grid ${SUB_GRID_COLS_CLASS[span]} w-full items-center gap-3 sm:gap-6`}>
+                      {days.map((d) => {
+                        const isToday = d.iso === todayIso;
+                        return (
+                          <div key={d.iso} className="flex items-center justify-start">
+                            <span
+                              className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full text-xs sm:text-sm font-black ${
+                                isToday
+                                  ? `${meta.todayBadgeClass} shadow`
+                                  : d.isCurrentMonth
+                                  ? meta.dayNumClass
+                                  : `${meta.dayNumClass} opacity-50`
+                              }`}
+                            >
+                              {d.day}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Contingut principal ocupant tota la casella fusionada */}
+                    <div className="mt-1.5 sm:mt-2 flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span
+                          className={`inline-block rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wide ${meta.chipClass}`}
+                        >
+                          <span className="sm:hidden">{meta.shortLabel}</span>
+                          <span className="hidden sm:inline">{meta.label}</span>
+                        </span>
+                        {span > 1 && (
+                          <span className="hidden sm:inline-block rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-black uppercase">
+                            {span} dies
+                          </span>
+                        )}
+                        {isPast && (
+                          <span className="hidden md:inline-block rounded bg-black/25 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                            Disputat
+                          </span>
+                        )}
+                      </div>
+
+                      <span
+                        className={`font-black uppercase italic leading-tight ${meta.titleClass} ${
+                          span >= 2
+                            ? "text-xs sm:text-base md:text-lg line-clamp-2"
+                            : "text-[10px] sm:text-xs md:text-sm line-clamp-3"
+                        }`}
+                      >
+                        {continuesLeft ? "← " : ""}
+                        {ev.name.trim()}
+                        {continuesRight ? " →" : ""}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         {/* Llegenda inferior */}
