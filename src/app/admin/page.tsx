@@ -184,7 +184,7 @@ export default function AdminPage() {
   const carregarReserves = useCallback(async () => {
     const { data } = await supabase
       .from("event_bookings")
-      .select("*, customers(name, phone), rally_cars(model), rally_events(name, start_date)")
+      .select("*, customers(*), rally_cars(model), rally_events(name, start_date)")
       .order("id", { ascending: false });
     if (data) setReserves(data);
   }, []);
@@ -1236,7 +1236,7 @@ export default function AdminPage() {
                     className="rounded-2xl border bg-white p-6 shadow-sm flex flex-wrap items-center justify-between gap-4 transition hover:shadow-md"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-black uppercase ${reserva.status === "pendent"
                             ? "bg-yellow-200 text-yellow-900"
@@ -1258,6 +1258,14 @@ export default function AdminPage() {
                             📞 {reserva.customers.phone}
                           </a>
                         )}
+                        {reserva.customers?.email && (
+                          <a
+                            href={`mailto:${reserva.customers.email}`}
+                            className="font-mono text-xs font-bold text-gray-600 hover:underline"
+                          >
+                            ✉️ {reserva.customers.email}
+                          </a>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap gap-4 text-sm text-gray-600 font-medium">
@@ -1272,7 +1280,36 @@ export default function AdminPage() {
                             <b>Tarifa:</b> {reserva.rental_rate} €
                           </div>
                         )}
+                        {(reserva.customers?.postal_code || reserva.customers?.city || reserva.customers?.province) && (
+                          <div>
+                            <b>Ubicació:</b>{" "}
+                            {[reserva.customers.postal_code, reserva.customers.city, reserva.customers.province]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </div>
+                        )}
                       </div>
+
+                      {(reserva.customers?.privacy_accepted || reserva.customers?.marketing_opt_in) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-black uppercase">
+                          {reserva.customers?.privacy_accepted && (
+                            <span className="rounded bg-green-100 px-2 py-0.5 text-green-800">
+                              ✓ Privacitat RGPD
+                            </span>
+                          )}
+                          <span
+                            className={`rounded px-2 py-0.5 ${
+                              reserva.customers?.marketing_opt_in
+                                ? "bg-yellow-100 text-yellow-900"
+                                : "bg-gray-100 text-gray-500"
+                            }`}
+                          >
+                            {reserva.customers?.marketing_opt_in
+                              ? "📧 Comercial autoritzat"
+                              : "Sense comunicacions comercials"}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -3029,6 +3066,32 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
       <p className="text-xs text-gray-600 mt-0.5 font-mono">
         ✉️ {row.email || "Sense correu"} {row.phone ? `· 📞 ${row.phone}` : ""}
       </p>
+      {(row.postal_code || row.city || row.province) && (
+        <p className="text-xs text-gray-500 mt-0.5">
+          📍 {[row.postal_code, row.city, row.province].filter(Boolean).join(", ")}
+        </p>
+      )}
+      {(row.privacy_accepted !== undefined || row.marketing_opt_in !== undefined) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase">
+          {row.privacy_accepted && (
+            <span className="rounded bg-green-100 px-2 py-0.5 text-green-800">
+              ✓ Privacitat RGPD
+            </span>
+          )}
+          <span
+            className={`rounded px-2 py-0.5 ${
+              row.marketing_opt_in ? "bg-yellow-100 text-yellow-900" : "bg-gray-100 text-gray-500"
+            }`}
+          >
+            {row.marketing_opt_in ? "📧 Comercial autoritzat" : "Sense comercials"}
+          </span>
+          {row.consent_source && (
+            <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600">
+              Origen: {row.consent_source}
+            </span>
+          )}
+        </div>
+      )}
       <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap bg-gray-50 p-3 rounded-lg border">{row.message}</p>
     </div>
   );

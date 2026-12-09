@@ -1,52 +1,233 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { supabase } from "../utils/supabase";
+import ConsentCheckboxes from "./ConsentCheckboxes";
 
 export default function ContactForm() {
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setState("loading");
+    setErrorMsg("");
+
     const form = e.currentTarget;
     const data = new FormData(form);
+
     const payload = {
-      name: String(data.get("name") || "").trim(),
-      email: String(data.get("email") || "").trim() || null,
-      phone: String(data.get("phone") || "").trim() || null,
+      firstName: String(data.get("firstName") || "").trim(),
+      lastName: String(data.get("lastName") || "").trim(),
+      email: String(data.get("email") || "").trim(),
+      phone: String(data.get("phone") || "").trim(),
+      postalCode: String(data.get("postalCode") || "").trim(),
+      city: String(data.get("city") || "").trim(),
+      province: String(data.get("province") || "").trim(),
       subject: String(data.get("subject") || "").trim(),
       message: String(data.get("message") || "").trim(),
+      privacyAccepted,
+      marketingOptIn,
+      consentSource: "formulari_contacte",
     };
-    const { error } = await supabase.from("contact_messages").insert(payload);
-    setState(error ? "error" : "success");
-    if (!error) form.reset();
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setErrorMsg(result.error || "No s'ha pogut enviar el missatge. Torna-ho a provar.");
+        setState("error");
+        return;
+      }
+
+      setState("success");
+      form.reset();
+      setPrivacyAccepted(false);
+      setMarketingOptIn(false);
+    } catch {
+      setErrorMsg("Error de connexió. Torna-ho a provar d'aquí uns segons.");
+      setState("error");
+    }
   }
 
-  const fieldClass = "mb-4 w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder:text-gray-500 shadow-sm focus:border-yellow-400 focus:outline-none focus:ring-2 focus:ring-yellow-400";
+  const fieldClass =
+    "w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder:text-gray-500 shadow-sm focus:border-yellow-400 focus:outline-none focus:ring-2 focus:ring-yellow-400";
+  const labelClass = "mb-1 block text-xs font-bold uppercase tracking-wide text-gray-300";
 
   return (
-    <form onSubmit={submit} className="rounded-2xl bg-gray-950 p-5 text-white shadow-xl sm:p-7">
-      <label htmlFor="contact-name" className="sr-only">Nom</label>
-      <input id="contact-name" name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Nom" className={fieldClass} />
-      <label htmlFor="contact-email" className="sr-only">Correu electrònic</label>
-      <input id="contact-email" name="email" type="email" autoComplete="email" maxLength={254} placeholder="Correu electrònic" className={fieldClass} />
-      <label htmlFor="contact-phone" className="sr-only">Telèfon</label>
-      <input id="contact-phone" name="phone" type="tel" autoComplete="tel" maxLength={30} placeholder="Telèfon" className={fieldClass} />
-      <label htmlFor="contact-subject" className="sr-only">Motiu de contacte</label>
-      <select id="contact-subject" name="subject" className={fieldClass} defaultValue="Reserva de vehicle">
-        <option className="bg-white text-gray-950">Reserva de vehicle</option>
-        <option className="bg-white text-gray-950">Sol·licitud d&apos;escuderia</option>
-        <option className="bg-white text-gray-950">Patrocini</option>
-        <option className="bg-white text-gray-950">Premsa</option>
-        <option className="bg-white text-gray-950">Col·laboració</option>
-        <option className="bg-white text-gray-950">Altres</option>
-      </select>
-      <label htmlFor="contact-message" className="sr-only">Missatge</label>
-      <textarea id="contact-message" name="message" required minLength={10} maxLength={4000} placeholder="Missatge" rows={6} className={fieldClass + " resize-y"} />
-      {state === "success" && <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-green-700 bg-green-950 p-3 font-bold text-green-100">Missatge rebut.</p>}
-      {state === "error" && <p role="alert" className="mb-4 rounded-lg border border-red-700 bg-red-950 p-3 font-bold text-red-100">No s&apos;ha pogut enviar. Torna-ho a provar.</p>}
-      <button type="submit" disabled={state === "loading"} className="w-full rounded bg-yellow-400 py-4 font-black uppercase text-red-700">{state === "loading" ? "Enviant..." : "Enviar missatge"}</button>
+    <form onSubmit={submit} className="space-y-4 rounded-2xl bg-gray-950 p-5 text-white shadow-xl sm:p-7">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="contact-firstName" className={labelClass}>
+            Nom *
+          </label>
+          <input
+            id="contact-firstName"
+            name="firstName"
+            autoComplete="given-name"
+            required
+            minLength={2}
+            maxLength={100}
+            placeholder="El teu nom"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="contact-lastName" className={labelClass}>
+            Cognoms *
+          </label>
+          <input
+            id="contact-lastName"
+            name="lastName"
+            autoComplete="family-name"
+            required
+            minLength={2}
+            maxLength={100}
+            placeholder="Els teus cognoms"
+            className={fieldClass}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="contact-email" className={labelClass}>
+            Correu electrònic *
+          </label>
+          <input
+            id="contact-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+            placeholder="nom@exemple.cat"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="contact-phone" className={labelClass}>
+            Mòbil *
+          </label>
+          <input
+            id="contact-phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            required
+            minLength={6}
+            maxLength={30}
+            placeholder="612 345 678"
+            className={fieldClass}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label htmlFor="contact-postalCode" className={labelClass}>
+            Codi postal
+          </label>
+          <input
+            id="contact-postalCode"
+            name="postalCode"
+            autoComplete="postal-code"
+            maxLength={20}
+            placeholder="08500"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="contact-city" className={labelClass}>
+            Població
+          </label>
+          <input
+            id="contact-city"
+            name="city"
+            autoComplete="address-level2"
+            maxLength={100}
+            placeholder="Ex. Vic"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="contact-province" className={labelClass}>
+            Província
+          </label>
+          <input
+            id="contact-province"
+            name="province"
+            autoComplete="address-level1"
+            maxLength={100}
+            placeholder="Ex. Barcelona"
+            className={fieldClass}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="contact-subject" className={labelClass}>
+          Motiu de contacte *
+        </label>
+        <select id="contact-subject" name="subject" className={fieldClass} defaultValue="Reserva de vehicle">
+          <option className="bg-white text-gray-950">Reserva de vehicle</option>
+          <option className="bg-white text-gray-950">Sol·licitud d&apos;escuderia</option>
+          <option className="bg-white text-gray-950">Patrocini</option>
+          <option className="bg-white text-gray-950">Premsa</option>
+          <option className="bg-white text-gray-950">Col·laboració</option>
+          <option className="bg-white text-gray-950">Altres</option>
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="contact-message" className={labelClass}>
+          Consulta o comentaris *
+        </label>
+        <textarea
+          id="contact-message"
+          name="message"
+          required
+          minLength={10}
+          maxLength={4000}
+          placeholder="Explica'ns en què et podem ajudar..."
+          rows={5}
+          className={fieldClass + " resize-y"}
+        />
+      </div>
+
+      <ConsentCheckboxes
+        idPrefix="contact"
+        privacyAccepted={privacyAccepted}
+        onPrivacyChange={setPrivacyAccepted}
+        marketingOptIn={marketingOptIn}
+        onMarketingChange={setMarketingOptIn}
+        theme="dark"
+      />
+
+      {state === "success" && (
+        <p role="status" aria-live="polite" className="rounded-lg border border-green-700 bg-green-950 p-3 font-bold text-green-100">
+          Missatge rebut! Gràcies pel teu interès en VelociCAT, en breu ens posarem en contacte amb tu.
+        </p>
+      )}
+      {state === "error" && (
+        <p role="alert" className="rounded-lg border border-red-700 bg-red-950 p-3 font-bold text-red-100">
+          {errorMsg || "No s'ha pogut enviar. Torna-ho a provar."}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={state === "loading"}
+        className="w-full rounded-lg bg-yellow-400 py-4 font-black uppercase text-red-700 transition hover:bg-yellow-300 disabled:opacity-60"
+      >
+        {state === "loading" ? "Enviant..." : "Enviar missatge"}
+      </button>
     </form>
   );
 }

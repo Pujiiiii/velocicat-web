@@ -1,13 +1,15 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { supabase } from "../utils/supabase";
+import ConsentCheckboxes from "./ConsentCheckboxes";
 
 export const TEAM_APPLICATION_SUBJECT = "Sol·licitud d'escuderia";
 
 export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string | null }) {
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -17,9 +19,13 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
     const form = e.currentTarget;
     const data = new FormData(form);
 
-    const name = String(data.get("name") || "").trim();
+    const firstName = String(data.get("firstName") || "").trim();
+    const lastName = String(data.get("lastName") || "").trim();
     const phone = String(data.get("phone") || "").trim();
-    const email = String(data.get("email") || "").trim() || null;
+    const email = String(data.get("email") || "").trim();
+    const postalCode = String(data.get("postalCode") || "").trim();
+    const city = String(data.get("city") || "").trim();
+    const province = String(data.get("province") || "").trim();
     const role = String(data.get("role") || "Pilot").trim();
     const vehicle = String(data.get("vehicle") || "").trim();
     const license = String(data.get("license") || "").trim();
@@ -39,23 +45,41 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
       .join("\n")
       .slice(0, 3900);
 
-    const { error } = await supabase.from("contact_messages").insert({
-      name,
-      email,
-      phone: phone || null,
-      subject: TEAM_APPLICATION_SUBJECT,
-      message: structuredMessage,
-    });
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          email,
+          phone,
+          postalCode,
+          city,
+          province,
+          subject: TEAM_APPLICATION_SUBJECT,
+          message: structuredMessage,
+          privacyAccepted,
+          marketingOptIn,
+          consentSource: "formulari_escuderia",
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
 
-    if (error) {
-      console.error("Error enviant sol·licitud d'escuderia:", error);
-      setErrorMsg("No s'ha pogut enviar la sol·licitud. Revisa les dades i torna-ho a provar.");
+      if (!res.ok) {
+        setErrorMsg(result.error || "No s'ha pogut enviar la sol·licitud. Revisa les dades i torna-ho a provar.");
+        setState("error");
+        return;
+      }
+
+      setState("success");
+      form.reset();
+      setPrivacyAccepted(false);
+      setMarketingOptIn(false);
+    } catch {
+      setErrorMsg("Error de connexió. Torna-ho a provar d'aquí uns segons.");
       setState("error");
-      return;
     }
-
-    setState("success");
-    form.reset();
   }
 
   const fieldClass =
@@ -111,25 +135,60 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="join-name" className={labelClass}>
-                Nom i cognoms *
+              <label htmlFor="join-firstName" className={labelClass}>
+                Nom *
               </label>
               <input
-                id="join-name"
-                name="name"
+                id="join-firstName"
+                name="firstName"
                 type="text"
                 required
                 minLength={2}
                 maxLength={100}
-                autoComplete="name"
-                placeholder="Ex. Marc Soler Vila"
+                autoComplete="given-name"
+                placeholder="Ex. Marc"
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="join-lastName" className={labelClass}>
+                Cognoms *
+              </label>
+              <input
+                id="join-lastName"
+                name="lastName"
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                autoComplete="family-name"
+                placeholder="Ex. Soler Vila"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="join-email" className={labelClass}>
+                Correu electrònic *
+              </label>
+              <input
+                id="join-email"
+                name="email"
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                placeholder="pilot@exemple.cat"
                 className={fieldClass}
               />
             </div>
 
             <div>
               <label htmlFor="join-phone" className={labelClass}>
-                Telèfon / WhatsApp *
+                Mòbil / WhatsApp *
               </label>
               <input
                 id="join-phone"
@@ -145,22 +204,54 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label htmlFor="join-email" className={labelClass}>
-                Correu electrònic
+              <label htmlFor="join-postalCode" className={labelClass}>
+                Codi postal
               </label>
               <input
-                id="join-email"
-                name="email"
-                type="email"
-                maxLength={254}
-                autoComplete="email"
-                placeholder="pilot@exemple.cat"
+                id="join-postalCode"
+                name="postalCode"
+                type="text"
+                maxLength={20}
+                autoComplete="postal-code"
+                placeholder="08500"
                 className={fieldClass}
               />
             </div>
 
+            <div>
+              <label htmlFor="join-city" className={labelClass}>
+                Població
+              </label>
+              <input
+                id="join-city"
+                name="city"
+                type="text"
+                maxLength={100}
+                autoComplete="address-level2"
+                placeholder="Ex. Vic"
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="join-province" className={labelClass}>
+                Província
+              </label>
+              <input
+                id="join-province"
+                name="province"
+                type="text"
+                maxLength={100}
+                autoComplete="address-level1"
+                placeholder="Ex. Barcelona"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="join-role" className={labelClass}>
                 Rol en competició *
@@ -170,6 +261,17 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
                 <option value="Copilot">Copilot</option>
                 <option value="Equip complet (Pilot + Copilot)">Equip complet (Pilot + Copilot)</option>
                 <option value="Altres (Assistència / Mecànic)">Altres (Assistència / Mecànic)</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="join-license" className={labelClass}>
+                Llicència federativa *
+              </label>
+              <select id="join-license" name="license" defaultValue="Ja disposo de llicència" className={fieldClass}>
+                <option value="Ja disposo de llicència">Ja disposo de llicència</option>
+                <option value="En tràmit / Primera temporada">En tràmit / Primera temporada</option>
+                <option value="Necessito assessorament">Necessito assessorament</option>
               </select>
             </div>
           </div>
@@ -189,29 +291,18 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
             </div>
 
             <div>
-              <label htmlFor="join-license" className={labelClass}>
-                Llicència federativa *
+              <label htmlFor="join-championship" className={labelClass}>
+                Proves o campionats
               </label>
-              <select id="join-license" name="license" defaultValue="Ja disposo de llicència" className={fieldClass}>
-                <option value="Ja disposo de llicència">Ja disposo de llicència</option>
-                <option value="En tràmit / Primera temporada">En tràmit / Primera temporada</option>
-                <option value="Necessito assessorament">Necessito assessorament</option>
-              </select>
+              <input
+                id="join-championship"
+                name="championship"
+                type="text"
+                maxLength={200}
+                placeholder="Campionat de Catalunya, Sprints..."
+                className={fieldClass}
+              />
             </div>
-          </div>
-
-          <div>
-            <label htmlFor="join-championship" className={labelClass}>
-              Proves o campionats on vols participar
-            </label>
-            <input
-              id="join-championship"
-              name="championship"
-              type="text"
-              maxLength={200}
-              placeholder="Ex. Campionat de Catalunya de Ral·lis, Ral·li-sprints, Pujades en costa..."
-              className={fieldClass}
-            />
           </div>
 
           <div>
@@ -224,11 +315,20 @@ export default function JoinTeamForm({ whatsappHref }: { whatsappHref?: string |
               required
               minLength={10}
               maxLength={3000}
-              rows={5}
+              rows={4}
               placeholder="Parla'ns breument de la teva trajectòria (o si comences de zero), el cotxe amb què voldries córrer i quina temporada tens al cap..."
               className={fieldClass + " resize-y"}
             />
           </div>
+
+          <ConsentCheckboxes
+            idPrefix="join"
+            privacyAccepted={privacyAccepted}
+            onPrivacyChange={setPrivacyAccepted}
+            marketingOptIn={marketingOptIn}
+            onMarketingChange={setMarketingOptIn}
+            theme="dark"
+          />
 
           {state === "error" && (
             <p role="alert" className="rounded-xl border border-red-700 bg-red-950 p-3 text-sm font-bold text-red-100">

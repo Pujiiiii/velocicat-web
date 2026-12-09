@@ -103,8 +103,18 @@ export default function SiteFooter({ profile }: { profile?: ProfileData | null }
         </div>
       </div>
 
-      <div className="border-t border-white/10 px-4 py-5 text-center text-xs text-gray-500 font-medium">
-        © {new Date().getFullYear()} VelociCAT Racing Team. Tots els drets reservats.
+      <div className="border-t border-white/10 px-4 py-5 text-xs text-gray-500 font-medium">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row sm:px-6 lg:px-8">
+          <p>© {new Date().getFullYear()} VelociCAT Racing Team. Tots els drets reservats.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacitat" className="hover:text-yellow-400 transition">
+              Política de privacitat
+            </Link>
+            <Link href="/avis-legal" className="hover:text-yellow-400 transition">
+              Avís legal
+            </Link>
+          </div>
+        </div>
       </div>
     </footer>
   );

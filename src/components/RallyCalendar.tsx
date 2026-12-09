@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "../utils/supabase";
+import ConsentCheckboxes from "./ConsentCheckboxes";
 
 export interface CalendarEvent {
   id: number;
@@ -227,8 +227,16 @@ export default function RallyCalendar({
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [bookingEvent, setBookingEvent] = useState<CalendarEvent | null>(null);
   const [bookingCar, setBookingCar] = useState<CalendarCar | null>(null);
-  const [bookingName, setBookingName] = useState("");
+  const [bookingFirstName, setBookingFirstName] = useState("");
+  const [bookingLastName, setBookingLastName] = useState("");
+  const [bookingEmail, setBookingEmail] = useState("");
   const [bookingPhone, setBookingPhone] = useState("");
+  const [bookingPostalCode, setBookingPostalCode] = useState("");
+  const [bookingCity, setBookingCity] = useState("");
+  const [bookingProvince, setBookingProvince] = useState("");
+  const [bookingPrivacyAccepted, setBookingPrivacyAccepted] = useState(false);
+  const [bookingMarketingOptIn, setBookingMarketingOptIn] = useState(false);
+  const [bookingErrorMsg, setBookingErrorMsg] = useState("");
   const [bookingStatus, setBookingStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
 
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -439,25 +447,48 @@ export default function RallyCalendar({
     setBookingCar(car);
     setBookingModalOpen(true);
     setBookingStatus("idle");
-    setBookingName("");
+    setBookingErrorMsg("");
+    setBookingFirstName("");
+    setBookingLastName("");
+    setBookingEmail("");
     setBookingPhone("");
+    setBookingPostalCode("");
+    setBookingCity("");
+    setBookingProvince("");
+    setBookingPrivacyAccepted(false);
+    setBookingMarketingOptIn(false);
   };
 
   const submitBooking = async (e: FormEvent) => {
     e.preventDefault();
     if (!bookingEvent || !bookingCar) return;
     setBookingStatus("loading");
+    setBookingErrorMsg("");
 
     try {
-      const { error } = await supabase.rpc("create_rally_booking", {
-        p_name: bookingName.trim(),
-        p_phone: bookingPhone.trim(),
-        p_event_id: bookingEvent.id,
-        p_car_id: bookingCar.id,
+      const res = await fetch("/api/booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: bookingFirstName.trim(),
+          lastName: bookingLastName.trim(),
+          email: bookingEmail.trim(),
+          phone: bookingPhone.trim(),
+          postalCode: bookingPostalCode.trim(),
+          city: bookingCity.trim(),
+          province: bookingProvince.trim(),
+          eventId: bookingEvent.id,
+          carId: bookingCar.id,
+          eventName: bookingEvent.name.trim(),
+          carModel: bookingCar.model,
+          privacyAccepted: bookingPrivacyAccepted,
+          marketingOptIn: bookingMarketingOptIn,
+        }),
       });
+      const result = await res.json().catch(() => ({}));
 
-      if (error) {
-        console.error("Error creant reserva:", error);
+      if (!res.ok) {
+        setBookingErrorMsg(result.error || "Hi ha hagut un error en enviar la sol·licitud.");
         setBookingStatus("error");
         return;
       }
@@ -465,6 +496,7 @@ export default function RallyCalendar({
       setBookingStatus("success");
     } catch (err) {
       console.error("Error creant reserva:", err);
+      setBookingErrorMsg("Error de connexió. Torna-ho a provar.");
       setBookingStatus("error");
     }
   };
@@ -1043,7 +1075,7 @@ export default function RallyCalendar({
             role="dialog"
             aria-modal="true"
             aria-labelledby="calendar-booking-dialog-title"
-            className="relative w-full max-w-md rounded-2xl border-t-8 border-yellow-400 bg-white p-8 shadow-2xl"
+            className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border-t-8 border-yellow-400 bg-white p-6 shadow-2xl sm:p-8"
           >
             <button
               type="button"
@@ -1059,7 +1091,7 @@ export default function RallyCalendar({
             >
               Sol·licitud de Reserva
             </h3>
-            <p className="mb-6 font-medium text-gray-600">
+            <p className="mb-5 text-sm font-medium text-gray-600">
               Estàs a punt de sol·licitar el <span className="font-bold text-gray-900">{bookingCar.model}</span> per al{" "}
               <span className="font-bold text-gray-900">{bookingEvent.name.trim()}</span>.
             </p>
@@ -1102,55 +1134,168 @@ export default function RallyCalendar({
                 </button>
               </div>
             ) : (
-              <form onSubmit={submitBooking} className="flex flex-col gap-4">
-                <div>
-                  <label
-                    htmlFor="cal-booking-name"
-                    className="mb-1 block text-sm font-bold uppercase text-gray-700"
-                  >
-                    El teu nom
-                  </label>
-                  <input
-                    id="cal-booking-name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    autoComplete="name"
-                    value={bookingName}
-                    onChange={(e) => setBookingName(e.target.value)}
-                    className="w-full rounded border-2 border-gray-300 px-4 py-3 outline-none focus:border-red-600"
-                  />
+              <form onSubmit={submitBooking} className="flex flex-col gap-3.5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="cal-booking-firstName"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Nom *
+                    </label>
+                    <input
+                      id="cal-booking-firstName"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      autoComplete="given-name"
+                      value={bookingFirstName}
+                      onChange={(e) => setBookingFirstName(e.target.value)}
+                      placeholder="El teu nom"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cal-booking-lastName"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Cognoms *
+                    </label>
+                    <input
+                      id="cal-booking-lastName"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      autoComplete="family-name"
+                      value={bookingLastName}
+                      onChange={(e) => setBookingLastName(e.target.value)}
+                      placeholder="Els teus cognoms"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label
-                    htmlFor="cal-booking-phone"
-                    className="mb-1 block text-sm font-bold uppercase text-gray-700"
-                  >
-                    Telèfon de contacte
-                  </label>
-                  <input
-                    id="cal-booking-phone"
-                    type="tel"
-                    required
-                    minLength={6}
-                    maxLength={30}
-                    autoComplete="tel"
-                    value={bookingPhone}
-                    onChange={(e) => setBookingPhone(e.target.value)}
-                    className="w-full rounded border-2 border-gray-300 px-4 py-3 outline-none focus:border-red-600"
-                  />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="cal-booking-email"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Correu electrònic *
+                    </label>
+                    <input
+                      id="cal-booking-email"
+                      type="email"
+                      required
+                      maxLength={254}
+                      autoComplete="email"
+                      value={bookingEmail}
+                      onChange={(e) => setBookingEmail(e.target.value)}
+                      placeholder="nom@exemple.cat"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cal-booking-phone"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Mòbil *
+                    </label>
+                    <input
+                      id="cal-booking-phone"
+                      type="tel"
+                      required
+                      minLength={6}
+                      maxLength={30}
+                      autoComplete="tel"
+                      value={bookingPhone}
+                      onChange={(e) => setBookingPhone(e.target.value)}
+                      placeholder="612 345 678"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
                 </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="cal-booking-postalCode"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Codi postal
+                    </label>
+                    <input
+                      id="cal-booking-postalCode"
+                      type="text"
+                      maxLength={20}
+                      autoComplete="postal-code"
+                      value={bookingPostalCode}
+                      onChange={(e) => setBookingPostalCode(e.target.value)}
+                      placeholder="08500"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cal-booking-city"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Població
+                    </label>
+                    <input
+                      id="cal-booking-city"
+                      type="text"
+                      maxLength={100}
+                      autoComplete="address-level2"
+                      value={bookingCity}
+                      onChange={(e) => setBookingCity(e.target.value)}
+                      placeholder="Vic"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cal-booking-province"
+                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
+                    >
+                      Província
+                    </label>
+                    <input
+                      id="cal-booking-province"
+                      type="text"
+                      maxLength={100}
+                      autoComplete="address-level1"
+                      value={bookingProvince}
+                      onChange={(e) => setBookingProvince(e.target.value)}
+                      placeholder="Barcelona"
+                      className="w-full rounded-lg border-2 border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-600"
+                    />
+                  </div>
+                </div>
+
+                <ConsentCheckboxes
+                  idPrefix="cal-booking"
+                  privacyAccepted={bookingPrivacyAccepted}
+                  onPrivacyChange={setBookingPrivacyAccepted}
+                  marketingOptIn={bookingMarketingOptIn}
+                  onMarketingChange={setBookingMarketingOptIn}
+                  theme="light"
+                />
+
                 {bookingStatus === "error" && (
                   <p role="alert" className="text-sm font-bold text-red-600">
-                    Hi ha hagut un error en enviar la sol·licitud.
+                    {bookingErrorMsg || "Hi ha hagut un error en enviar la sol·licitud."}
                   </p>
                 )}
 
                 <button
                   disabled={bookingStatus === "loading"}
                   type="submit"
-                  className="mt-4 w-full rounded bg-gray-900 py-4 font-black uppercase text-white shadow transition-colors hover:bg-yellow-400 hover:text-red-700"
+                  className="mt-2 w-full rounded-lg bg-gray-900 py-3.5 font-black uppercase text-white shadow transition-colors hover:bg-yellow-400 hover:text-red-700 disabled:opacity-60"
                 >
                   {bookingStatus === "loading" ? "Enviant..." : "Confirmar Sol·licitud"}
                 </button>

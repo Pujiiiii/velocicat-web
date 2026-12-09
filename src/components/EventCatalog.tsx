@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "../utils/supabase";
+import ConsentCheckboxes from "./ConsentCheckboxes";
 
 export default function EventCatalog({ events, cars, bookings }: { events: any[], cars: any[], bookings: any[] }) {
   const router = useRouter();
@@ -10,8 +10,12 @@ export default function EventCatalog({ events, cars, bookings }: { events: any[]
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [selectedCar, setSelectedCar] = useState<any>(null);
 
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
 
   const obrirModal = (event: any, car: any) => {
@@ -19,8 +23,12 @@ export default function EventCatalog({ events, cars, bookings }: { events: any[]
     setSelectedCar(car);
     setModalOpen(true);
     setStatus("idle");
-    setName("");
+    setFirstName("");
+    setLastName("");
+    setEmail("");
     setPhone("");
+    setPrivacyAccepted(false);
+    setMarketingOptIn(false);
   };
 
   const ferReserva = async (e: React.FormEvent) => {
@@ -28,20 +36,29 @@ export default function EventCatalog({ events, cars, bookings }: { events: any[]
     setStatus("loading");
 
     try {
-    const { error } = await supabase.rpc("create_rally_booking", {
-      p_name: name.trim(),
-      p_phone: phone.trim(),
-      p_event_id: selectedEvent.id,
-      p_car_id: selectedCar.id,
-    });
+      const res = await fetch("/api/booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          eventId: selectedEvent.id,
+          carId: selectedCar.id,
+          eventName: selectedEvent.name,
+          carModel: selectedCar.model,
+          privacyAccepted,
+          marketingOptIn,
+        }),
+      });
 
-    if (error) {
-      console.error("Error creant reserva:", error);
-      setStatus("error");
-      return;
-    }
+      if (!res.ok) {
+        setStatus("error");
+        return;
+      }
 
-    setStatus("success");
+      setStatus("success");
     } catch (error) {
       console.error("Error creant reserva:", error);
       setStatus("error");
@@ -164,18 +181,36 @@ export default function EventCatalog({ events, cars, bookings }: { events: any[]
                 </button>
               </div>
             ) : (
-              <form onSubmit={ferReserva} className="flex flex-col gap-4">
-                <div>
-                  <label htmlFor="booking-name" className="block text-sm font-bold text-gray-700 uppercase mb-1">El teu nom</label>
-                  <input id="booking-name" type="text" required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="w-full border-2 border-gray-300 rounded px-4 py-3 focus:border-red-600 outline-none" />
+              <form onSubmit={ferReserva} className="flex flex-col gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="booking-firstName" className="block text-xs font-bold text-gray-700 uppercase mb-1">Nom *</label>
+                    <input id="booking-firstName" type="text" required minLength={2} maxLength={100} autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="w-full border-2 border-gray-300 rounded px-3 py-2.5 focus:border-red-600 outline-none" />
+                  </div>
+                  <div>
+                    <label htmlFor="booking-lastName" className="block text-xs font-bold text-gray-700 uppercase mb-1">Cognoms *</label>
+                    <input id="booking-lastName" type="text" required minLength={2} maxLength={100} autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className="w-full border-2 border-gray-300 rounded px-3 py-2.5 focus:border-red-600 outline-none" />
+                  </div>
                 </div>
                 <div>
-                  <label htmlFor="booking-phone" className="block text-sm font-bold text-gray-700 uppercase mb-1">Telèfon de contacte</label>
-                  <input id="booking-phone" type="tel" required minLength={6} maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border-2 border-gray-300 rounded px-4 py-3 focus:border-red-600 outline-none" />
+                  <label htmlFor="booking-email" className="block text-xs font-bold text-gray-700 uppercase mb-1">Correu electrònic *</label>
+                  <input id="booking-email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border-2 border-gray-300 rounded px-3 py-2.5 focus:border-red-600 outline-none" />
                 </div>
+                <div>
+                  <label htmlFor="booking-phone" className="block text-xs font-bold text-gray-700 uppercase mb-1">Mòbil *</label>
+                  <input id="booking-phone" type="tel" required minLength={6} maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border-2 border-gray-300 rounded px-3 py-2.5 focus:border-red-600 outline-none" />
+                </div>
+                <ConsentCheckboxes
+                  idPrefix="legacy-booking"
+                  privacyAccepted={privacyAccepted}
+                  onPrivacyChange={setPrivacyAccepted}
+                  marketingOptIn={marketingOptIn}
+                  onMarketingChange={setMarketingOptIn}
+                  theme="light"
+                />
                 {status === "error" && <p role="alert" className="text-red-600 font-bold text-sm">Hi ha hagut un error en enviar la sol·licitud.</p>}
 
-                <button disabled={status === "loading"} type="submit" className="mt-4 w-full py-4 bg-gray-900 text-white font-black uppercase rounded shadow hover:bg-yellow-400 hover:text-red-700 transition-colors">
+                <button disabled={status === "loading"} type="submit" className="mt-2 w-full py-3.5 bg-gray-900 text-white font-black uppercase rounded shadow hover:bg-yellow-400 hover:text-red-700 transition-colors">
                   {status === "loading" ? "Enviant..." : "Confirmar Sol·licitud"}
                 </button>
               </form>

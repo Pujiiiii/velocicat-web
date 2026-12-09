@@ -17,6 +17,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/galeria",
     "/patrocinadors",
     "/contacte",
+    "/privacitat",
+    "/avis-legal",
   ];
 
   const [{ data: pilots }, { data: news }, { data: cars }, { data: events }] = await Promise.all([
@@ -29,8 +31,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...routes.map((url) => ({
       url: base + url,
-      changeFrequency: url === "/" || url === "/live" ? ("daily" as const) : ("weekly" as const),
-      priority: url === "/" ? 1 : url === "/live" || url === "/uneix-te" ? 0.9 : 0.7,
+      changeFrequency:
+        url === "/" || url === "/live"
+          ? ("daily" as const)
+          : url === "/privacitat" || url === "/avis-legal"
+          ? ("monthly" as const)
+          : ("weekly" as const),
+      priority:
+        url === "/"
+          ? 1
+          : url === "/live" || url === "/uneix-te"
+          ? 0.9
+          : url === "/privacitat" || url === "/avis-legal"
+          ? 0.3
+          : 0.7,
     })),
     ...(pilots || []).map((x) => ({
       url: `${base}/pilots/${x.slug}`,
