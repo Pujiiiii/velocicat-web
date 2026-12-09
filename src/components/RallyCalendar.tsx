@@ -155,12 +155,10 @@ function getEventTypeMeta(eventType?: string | null) {
     return {
       label: "Rally-sprint",
       shortLabel: "Sprint",
-      tileClass: "bg-red-600 text-white hover:bg-red-700",
-      dayNumClass: "text-white/90",
-      todayBadgeClass: "bg-white text-red-700",
+      cardClass: "bg-red-600 text-white border-l-4 border-yellow-400 hover:bg-red-700",
       titleClass: "text-white",
       chipClass: "bg-gray-950 text-yellow-400",
-      selectedRingClass: "ring-4 ring-inset ring-yellow-400",
+      selectedRingClass: "ring-2 ring-gray-950 ring-offset-2",
       badgeClass: "bg-red-600 text-white",
       dotClass: "bg-red-600",
     };
@@ -169,12 +167,10 @@ function getEventTypeMeta(eventType?: string | null) {
     return {
       label: "Pujada en costa",
       shortLabel: "Pujada",
-      tileClass: "bg-yellow-400 text-gray-950 hover:bg-yellow-300",
-      dayNumClass: "text-gray-950/90",
-      todayBadgeClass: "bg-red-600 text-white",
+      cardClass: "bg-yellow-400 text-gray-950 border-l-4 border-red-600 hover:bg-yellow-300",
       titleClass: "text-gray-950",
       chipClass: "bg-red-600 text-white",
-      selectedRingClass: "ring-4 ring-inset ring-gray-950",
+      selectedRingClass: "ring-2 ring-red-600 ring-offset-2",
       badgeClass: "bg-yellow-400 text-red-900",
       dotClass: "bg-yellow-400",
     };
@@ -182,12 +178,10 @@ function getEventTypeMeta(eventType?: string | null) {
   return {
     label: "Rally",
     shortLabel: "Rally",
-    tileClass: "bg-gray-950 text-white hover:bg-gray-900",
-    dayNumClass: "text-yellow-400/90",
-    todayBadgeClass: "bg-red-600 text-white",
+    cardClass: "bg-gray-950 text-yellow-400 border-l-4 border-yellow-400 hover:bg-gray-900",
     titleClass: "text-yellow-400",
     chipClass: "bg-yellow-400 text-red-800",
-    selectedRingClass: "ring-4 ring-inset ring-yellow-400",
+    selectedRingClass: "ring-2 ring-red-600 ring-offset-2",
     badgeClass: "bg-gray-950 text-yellow-400",
     dotClass: "bg-gray-950",
   };
@@ -680,7 +674,7 @@ export default function RallyCalendar({
                   return (
                     <div
                       key={cell.iso}
-                      className={`col-span-1 min-h-[86px] sm:min-h-[124px] p-1.5 sm:p-2.5 flex flex-col ${
+                      className={`col-span-1 min-h-[96px] sm:min-h-[132px] p-1.5 sm:p-2 flex flex-col ${
                         cell.isCurrentMonth ? "bg-white" : "bg-gray-50/90 text-gray-400"
                       }`}
                     >
@@ -705,27 +699,24 @@ export default function RallyCalendar({
                 const isPast = (ev.end_date || ev.start_date) < todayIso;
                 const hasCurrentMonthDay = days.some((d) => d.isCurrentMonth);
                 const targetDay = days.find((d) => d.isCurrentMonth) || days[0];
+                const radiusClass =
+                  continuesLeft && continuesRight
+                    ? "rounded-none"
+                    : continuesLeft
+                    ? "rounded-r-xl rounded-l-none"
+                    : continuesRight
+                    ? "rounded-l-xl rounded-r-none"
+                    : "rounded-xl";
 
                 return (
-                  <button
+                  <div
                     key={`${days[0].iso}-${ev.id}`}
-                    type="button"
-                    onClick={() => {
-                      if (!hasCurrentMonthDay) {
-                        jumpToMonth(targetDay.year, targetDay.month, ev.id);
-                      } else {
-                        setSelectedEventId(ev.id);
-                      }
-                    }}
-                    title={`${ev.name.trim()} (${meta.label})`}
-                    className={`${COL_SPAN_CLASS[span]} min-h-[86px] sm:min-h-[124px] p-1.5 sm:p-3 flex flex-col justify-between text-left transition cursor-pointer relative overflow-hidden focus:outline-none focus:ring-4 focus:ring-inset focus:ring-yellow-400 ${
-                      meta.tileClass
-                    } ${isSelected ? meta.selectedRingClass : ""} ${
-                      !hasCurrentMonthDay ? "opacity-65 hover:opacity-95" : isPast ? "opacity-85 hover:opacity-100" : ""
+                    className={`${COL_SPAN_CLASS[span]} min-h-[96px] sm:min-h-[132px] p-1.5 sm:p-2 flex flex-col gap-1.5 ${
+                      hasCurrentMonthDay ? "bg-white" : "bg-gray-50/90"
                     }`}
                   >
-                    {/* Números dels dies alineats amb les seves columnes */}
-                    <div className={`grid ${SUB_GRID_COLS_CLASS[span]} w-full items-center gap-3 sm:gap-6`}>
+                    {/* Números dels dies a la part superior, alineats amb la seva columna */}
+                    <div className={`grid ${SUB_GRID_COLS_CLASS[span]} w-full items-center gap-3 sm:gap-4`}>
                       {days.map((d) => {
                         const isToday = d.iso === todayIso;
                         return (
@@ -733,10 +724,10 @@ export default function RallyCalendar({
                             <span
                               className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full text-xs sm:text-sm font-black ${
                                 isToday
-                                  ? `${meta.todayBadgeClass} shadow`
+                                  ? "bg-red-600 text-white shadow-sm"
                                   : d.isCurrentMonth
-                                  ? meta.dayNumClass
-                                  : `${meta.dayNumClass} opacity-50`
+                                  ? "text-gray-900"
+                                  : "text-gray-400"
                               }`}
                             >
                               {d.day}
@@ -746,8 +737,23 @@ export default function RallyCalendar({
                       })}
                     </div>
 
-                    {/* Contingut principal ocupant tota la casella fusionada */}
-                    <div className="mt-1.5 sm:mt-2 flex flex-col gap-1">
+                    {/* Targeta d'esdeveniment gran amb cantonades arrodonides ocupant tot el dia (o dies fusionats) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!hasCurrentMonthDay) {
+                          jumpToMonth(targetDay.year, targetDay.month, ev.id);
+                        } else {
+                          setSelectedEventId(ev.id);
+                        }
+                      }}
+                      title={`${ev.name.trim()} (${meta.label})`}
+                      className={`flex-1 w-full ${radiusClass} p-2 sm:p-3 flex flex-col justify-between text-left shadow-sm transition cursor-pointer hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-1 ${
+                        meta.cardClass
+                      } ${isSelected ? meta.selectedRingClass : ""} ${
+                        !hasCurrentMonthDay ? "opacity-60 hover:opacity-95" : isPast ? "opacity-80 hover:opacity-100" : ""
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center gap-1">
                         <span
                           className={`inline-block rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wide ${meta.chipClass}`}
@@ -761,25 +767,25 @@ export default function RallyCalendar({
                           </span>
                         )}
                         {isPast && (
-                          <span className="hidden md:inline-block rounded bg-black/25 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                          <span className="hidden md:inline-block rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-bold uppercase">
                             Disputat
                           </span>
                         )}
                       </div>
 
                       <span
-                        className={`font-black uppercase italic leading-tight ${meta.titleClass} ${
+                        className={`mt-1 font-black uppercase italic leading-snug ${meta.titleClass} ${
                           span >= 2
-                            ? "text-xs sm:text-base md:text-lg line-clamp-2"
-                            : "text-[10px] sm:text-xs md:text-sm line-clamp-3"
+                            ? "text-xs sm:text-sm md:text-base line-clamp-2"
+                            : "text-[10px] sm:text-xs md:text-sm line-clamp-2"
                         }`}
                       >
                         {continuesLeft ? "← " : ""}
                         {ev.name.trim()}
                         {continuesRight ? " →" : ""}
                       </span>
-                    </div>
-                  </button>
+                    </button>
+                  </div>
                 );
               })}
             </div>
