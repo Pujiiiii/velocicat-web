@@ -1,1 +1,53 @@
-import Link from "next/link";import PageShell from "../../components/PageShell";import {supabase} from "../../utils/supabase";export const revalidate=30;export default async function Page(){const{data}=await supabase.from("rally_events").select("*").order("start_date",{ascending:true});const today=new Date().toISOString().slice(0,10);const events=data||[];const upcoming=events.filter(e=>e.end_date>=today);const past=events.filter(e=>e.end_date<today).reverse();const Card=({e,past}:{e:any,past?:boolean})=><Link href={"/rallys/"+e.id} className={"block rounded-2xl p-7 text-white transition hover:-translate-y-1 "+(past?"bg-gray-700":"bg-gray-950")}><p className={"text-sm font-black uppercase "+(past?"text-gray-300":"text-yellow-400")}>{new Date(e.start_date).toLocaleDateString("ca-ES")} — {new Date(e.end_date).toLocaleDateString("ca-ES")}</p><h2 className="mt-2 text-3xl font-black italic uppercase">{e.name}</h2><span className="mt-5 inline-block rounded bg-red-600 px-4 py-2 font-black uppercase">Veure rally →</span></Link>;return <PageShell><section className="mx-auto max-w-7xl px-4 py-20"><p className="font-black uppercase text-red-600">Temporada</p><h1 className="mt-2 text-5xl font-black italic uppercase">Calendari de rallys</h1><h2 className="mt-12 text-2xl font-black uppercase">Properes proves</h2><div className="mt-6 space-y-6">{upcoming.length?upcoming.map(e=><Card key={e.id} e={e}/>):<div className="rounded-xl border-2 border-dashed p-12 text-center font-bold text-gray-500">No hi ha rallys programats actualment.</div>}</div>{past.length>0&&<><h2 className="mt-16 text-2xl font-black uppercase">Rallys disputats</h2><div className="mt-6 space-y-6">{past.map(e=><Card key={e.id} e={e} past/>)}</div></>}</section></PageShell>}
+import type { Metadata } from "next";
+import PageShell from "../../components/PageShell";
+import RallyCalendar from "../../components/RallyCalendar";
+import { supabase } from "../../utils/supabase";
+
+export const revalidate = 30;
+
+export const metadata: Metadata = {
+  title: "Calendari de Rallys | VelociCAT Racing Team",
+  description:
+    "Calendari mensual oficial de ral·lis, ral·li-sprints i pujades en costa de VelociCAT Racing Team. Consulta dates i disponibilitat de vehicles.",
+  alternates: { canonical: "/rallys" },
+  openGraph: {
+    title: "Calendari de Rallys | VelociCAT Racing Team",
+    description: "Consulta el calendari mensual de competicions i reserva vehicle amb VelociCAT.",
+  },
+};
+
+export default async function Page() {
+  const [{ data: events }, { data: cars }, { data: bookings }] = await Promise.all([
+    supabase.from("rally_events").select("*").order("start_date", { ascending: true }),
+    supabase.from("rally_cars").select("*").order("model"),
+    supabase.rpc("get_public_booking_status"),
+  ]);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  return (
+    <PageShell>
+      <section className="bg-gray-950 text-white">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+          <p className="font-black uppercase tracking-[.25em] text-yellow-400">Temporada VelociCAT</p>
+          <h1 className="mt-3 text-5xl font-black uppercase italic sm:text-6xl">
+            Calendari de <span className="text-red-600">rallys</span>
+          </h1>
+          <p className="mt-4 max-w-2xl text-lg text-gray-300">
+            Navega mes a mes o selecciona directament el mes i l&apos;any per descobrir totes les proves de la temporada, consultar resultats o reservar un vehicle.
+          </p>
+        </div>
+      </section>
+
+      <div className="bg-gray-100 py-14 sm:py-16">
+        <RallyCalendar
+          events={events || []}
+          cars={cars || []}
+          bookings={bookings || []}
+          todayIso={todayIso}
+          embedded
+        />
+      </div>
+    </PageShell>
+  );
+}

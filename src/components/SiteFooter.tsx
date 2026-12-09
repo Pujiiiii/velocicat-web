@@ -35,8 +35,8 @@ export default function SiteFooter({ profile }: { profile?: ProfileData | null }
           <h3 className="font-black uppercase tracking-wider text-yellow-400 text-sm">Explora</h3>
           <div className="mt-4 grid grid-cols-2 gap-2 text-sm text-gray-300 font-medium">
             <Link href="/escuderia" className="hover:text-yellow-400 transition">L&apos;escuderia</Link>
+            <Link href="/uneix-te" className="font-bold text-yellow-400 hover:text-yellow-300 transition">Corre amb nosaltres</Link>
             <Link href="/flota" className="hover:text-yellow-400 transition">La Flota</Link>
-            <Link href="/pilots" className="hover:text-yellow-400 transition">Pilots & Equip</Link>
             <Link href="/rallys" className="hover:text-yellow-400 transition">Calendari</Link>
             <Link href="/live" className="inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 transition font-bold">
               <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
@@ -45,6 +45,7 @@ export default function SiteFooter({ profile }: { profile?: ProfileData | null }
             <Link href="/resultats" className="hover:text-yellow-400 transition">Resultats</Link>
             <Link href="/noticies" className="hover:text-yellow-400 transition">Actualitat</Link>
             <Link href="/galeria" className="hover:text-yellow-400 transition">Galeria</Link>
+            <Link href="/pilots" className="hover:text-yellow-400 transition">Pilots</Link>
             <Link href="/patrocinadors" className="hover:text-yellow-400 transition">Patrocinadors</Link>
             <Link href="/contacte" className="hover:text-yellow-400 transition">Contacte</Link>
           </div>

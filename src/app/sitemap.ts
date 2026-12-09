@@ -7,6 +7,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = [
     "/",
     "/escuderia",
+    "/uneix-te",
     "/pilots",
     "/flota",
     "/rallys",
@@ -29,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...routes.map((url) => ({
       url: base + url,
       changeFrequency: url === "/" || url === "/live" ? ("daily" as const) : ("weekly" as const),
-      priority: url === "/" ? 1 : url === "/live" ? 0.9 : 0.7,
+      priority: url === "/" ? 1 : url === "/live" || url === "/uneix-te" ? 0.9 : 0.7,
     })),
     ...(pilots || []).map((x) => ({
       url: `${base}/pilots/${x.slug}`,

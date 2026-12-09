@@ -35,7 +35,12 @@ export default function ContactForm() {
       <input id="contact-phone" name="phone" type="tel" autoComplete="tel" maxLength={30} placeholder="Telèfon" className={fieldClass} />
       <label htmlFor="contact-subject" className="sr-only">Motiu de contacte</label>
       <select id="contact-subject" name="subject" className={fieldClass} defaultValue="Reserva de vehicle">
-        <option className="bg-white text-gray-950">Reserva de vehicle</option><option className="bg-white text-gray-950">Patrocini</option><option className="bg-white text-gray-950">Premsa</option><option className="bg-white text-gray-950">Col·laboració</option><option className="bg-white text-gray-950">Altres</option>
+        <option className="bg-white text-gray-950">Reserva de vehicle</option>
+        <option className="bg-white text-gray-950">Sol·licitud d&apos;escuderia</option>
+        <option className="bg-white text-gray-950">Patrocini</option>
+        <option className="bg-white text-gray-950">Premsa</option>
+        <option className="bg-white text-gray-950">Col·laboració</option>
+        <option className="bg-white text-gray-950">Altres</option>
       </select>
       <label htmlFor="contact-message" className="sr-only">Missatge</label>
       <textarea id="contact-message" name="message" required minLength={10} maxLength={4000} placeholder="Missatge" rows={6} className={fieldClass + " resize-y"} />

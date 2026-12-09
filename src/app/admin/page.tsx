@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "../../utils/supabase";
 import EventRecommendationsModal from "../../components/admin/EventRecommendationsModal";
+import { isTeamOwner, OWNER_ROLES_HINT } from "../../utils/teamRoles";
+import { sanitizePhone } from "../../utils/clientRecommendations";
 
 type Row = Record<string, any>;
 type Option = {
@@ -871,11 +873,10 @@ export default function AdminPage() {
                     setError("");
                     setSuccessMsg("");
                   }}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-black uppercase whitespace-nowrap transition duration-150 ${
-                    isActive
-                      ? "bg-yellow-400 text-red-700 shadow-md transform -translate-y-0.5"
-                      : "text-gray-300 hover:bg-gray-800 hover:text-white"
-                  }`}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-black uppercase whitespace-nowrap transition duration-150 ${isActive
+                    ? "bg-yellow-400 text-red-700 shadow-md transform -translate-y-0.5"
+                    : "text-gray-300 hover:bg-gray-800 hover:text-white"
+                    }`}
                 >
                   <span>{meta.icon}</span>
                   <span>{meta.label}</span>
@@ -892,18 +893,16 @@ export default function AdminPage() {
                   )}
                   {tabKey === "flota" && cotxes.length > 0 && (
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                        isActive ? "bg-red-700 text-yellow-300" : "bg-gray-800 text-gray-400"
-                      }`}
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${isActive ? "bg-red-700 text-yellow-300" : "bg-gray-800 text-gray-400"
+                        }`}
                     >
                       {cotxes.length}
                     </span>
                   )}
                   {tabKey === "results" && resultatsTotalCount > 0 && (
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                        isActive ? "bg-red-700 text-yellow-300" : "bg-gray-800 text-gray-400"
-                      }`}
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${isActive ? "bg-red-700 text-yellow-300" : "bg-gray-800 text-gray-400"
+                        }`}
                     >
                       {resultatsTotalCount}
                     </span>
@@ -1051,21 +1050,19 @@ export default function AdminPage() {
                     <div className="flex gap-2 border-t pt-3">
                       <button
                         onClick={() => actualitzarEstatCotxe(c.id, "disponible")}
-                        className={`flex-1 text-xs font-bold uppercase py-2 rounded-lg transition ${
-                          c.status === "disponible"
-                            ? "bg-green-600 text-white shadow-sm"
-                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                        }`}
+                        className={`flex-1 text-xs font-bold uppercase py-2 rounded-lg transition ${c.status === "disponible"
+                          ? "bg-green-600 text-white shadow-sm"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          }`}
                       >
                         Disponible
                       </button>
                       <button
                         onClick={() => actualitzarEstatCotxe(c.id, "manteniment")}
-                        className={`flex-1 text-xs font-bold uppercase py-2 rounded-lg transition ${
-                          c.status === "manteniment"
-                            ? "bg-orange-500 text-white shadow-sm"
-                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                        }`}
+                        className={`flex-1 text-xs font-bold uppercase py-2 rounded-lg transition ${c.status === "manteniment"
+                          ? "bg-orange-500 text-white shadow-sm"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          }`}
                       >
                         Manteniment
                       </button>
@@ -1124,8 +1121,8 @@ export default function AdminPage() {
                         {ev.event_type === "rally_sprint"
                           ? "Rally-sprint"
                           : ev.event_type === "pujada_costa"
-                          ? "Pujada en costa"
-                          : "Rally"}
+                            ? "Pujada en costa"
+                            : "Rally"}
                       </span>
                       <Link
                         href={`/rallys/${ev.id}`}
@@ -1241,15 +1238,14 @@ export default function AdminPage() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-3">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-black uppercase ${
-                            reserva.status === "pendent"
-                              ? "bg-yellow-200 text-yellow-900"
-                              : reserva.status === "confirmada"
+                          className={`rounded-full px-3 py-1 text-xs font-black uppercase ${reserva.status === "pendent"
+                            ? "bg-yellow-200 text-yellow-900"
+                            : reserva.status === "confirmada"
                               ? "bg-green-200 text-green-900"
                               : reserva.status === "finalitzada"
-                              ? "bg-blue-100 text-blue-900"
-                              : "bg-gray-200 text-gray-800"
-                          }`}
+                                ? "bg-blue-100 text-blue-900"
+                                : "bg-gray-200 text-gray-800"
+                            }`}
                         >
                           {reserva.status}
                         </span>
@@ -1382,13 +1378,13 @@ export default function AdminPage() {
                         activeTab === "profile"
                           ? { published: true, name: "VelociCAT" }
                           : activeTab === "results"
-                          ? {
+                            ? {
                               published: true,
                               season: new Date().getFullYear(),
                               status: "finished",
                               car_id: carFilterResults !== "all" ? carFilterResults : null,
                             }
-                          : { published: true, is_live: true, season: new Date().getFullYear() }
+                            : { published: true, is_live: true, season: new Date().getFullYear() }
                       );
                     }}
                     className="rounded-lg bg-gray-950 px-5 py-2.5 font-black uppercase text-white shadow-sm hover:bg-gray-800 transition duration-150 hover:-translate-y-0.5"
@@ -1519,6 +1515,18 @@ export default function AdminPage() {
                           >
                             {r.status === "new" ? "Marcar com a llegit" : "Marcar com a nou"}
                           </button>
+                          {r.phone && sanitizePhone(r.phone) && (
+                            <a
+                              href={`https://wa.me/${sanitizePhone(r.phone)}?text=${encodeURIComponent(
+                                `Hola ${r.name || ""}! Som l'equip de VelociCAT. Hem rebut el teu missatge sobre "${r.subject || "la nostra escuderia"}" i ens posem en contacte amb tu.`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-black uppercase text-white hover:bg-[#20ba5a] transition"
+                            >
+                              Respondre per WhatsApp
+                            </a>
+                          )}
                           <button
                             onClick={() => eliminarCmsItem(r.id)}
                             className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-black uppercase text-red-700 hover:bg-red-200 transition"
@@ -2126,11 +2134,10 @@ function ConsolidarResultatsModal({
               {rows.map((row, idx) => (
                 <div
                   key={idx}
-                  className={`rounded-xl border p-4 transition ${
-                    row.included
-                      ? "border-gray-300 bg-white shadow-sm"
-                      : "border-gray-200 bg-gray-50 opacity-60"
-                  }`}
+                  className={`rounded-xl border p-4 transition ${row.included
+                    ? "border-gray-300 bg-white shadow-sm"
+                    : "border-gray-200 bg-gray-50 opacity-60"
+                    }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
                     <label className="flex items-center gap-2 cursor-pointer">
@@ -2631,22 +2638,20 @@ function LiveSyncStation({
           <button
             type="button"
             onClick={() => setInputMode("url")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition ${
-              inputMode === "url"
-                ? "bg-yellow-400 text-gray-950 shadow"
-                : "bg-gray-800 text-gray-400 hover:text-white"
-            }`}
+            className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition ${inputMode === "url"
+              ? "bg-yellow-400 text-gray-950 shadow"
+              : "bg-gray-800 text-gray-400 hover:text-white"
+              }`}
           >
             🌐 URL Oficial de Temps
           </button>
           <button
             type="button"
             onClick={() => setInputMode("text")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition ${
-              inputMode === "text"
-                ? "bg-yellow-400 text-gray-950 shadow"
-                : "bg-gray-800 text-gray-400 hover:text-white"
-            }`}
+            className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition ${inputMode === "text"
+              ? "bg-yellow-400 text-gray-950 shadow"
+              : "bg-gray-800 text-gray-400 hover:text-white"
+              }`}
           >
             📋 Enganxar taula/text de la web (Pla B)
           </button>
@@ -2834,13 +2839,19 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           <p className="text-xs text-gray-500">
             {row.role} {car ? `· ${car.label}` : ""} {row.championship ? `· ${row.championship}` : ""}
           </p>
-          <span
-            className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-              row.published ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
-            }`}
-          >
-            {row.published ? "Visible al web" : "Esborrany"}
-          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-block px-2 py-0.5 rounded text-[10px] font-black uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
+                }`}
+            >
+              {row.published ? "Visible al web" : "Esborrany"}
+            </span>
+            {isTeamOwner(row) && (
+              <span className="inline-block rounded bg-gray-950 px-2 py-0.5 text-[10px] font-black uppercase text-yellow-400">
+                ⭐ Propietari / Direcció
+              </span>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -2858,9 +2869,8 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             {row.category} · Slug: <code className="text-[11px] bg-gray-100 px-1 rounded">{row.slug}</code>
           </p>
           <span
-            className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-              row.published ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
-            }`}
+            className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-black uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
+              }`}
           >
             {row.published ? "Publicada" : "Esborrany"}
           </span>
@@ -2899,9 +2909,8 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           </span>
           <span className="text-xs font-bold text-gray-700">{ev ? ev.label : `Ral·li #${row.event_id || "—"}`}</span>
           <span
-            className={`rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${
-              row.published ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
-            }`}
+            className={`rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
+              }`}
           >
             {row.published ? "Publicat" : "Ocult"}
           </span>
@@ -2927,12 +2936,12 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             {row.status === "dnf"
               ? "DNF"
               : row.status === "dsq"
-              ? "DSQ"
-              : row.status === "dns"
-              ? "DNS"
-              : row.category_position
-              ? `P${row.category_position} Cat.`
-              : "Classificat"}
+                ? "DSQ"
+                : row.status === "dns"
+                  ? "DNS"
+                  : row.category_position
+                    ? `P${row.category_position} Cat.`
+                    : "Classificat"}
             {row.overall_position ? ` (P${row.overall_position} General)` : ""}
           </span>
           {(row.time || row.gap) && (
@@ -2967,9 +2976,8 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span
-              className={`rounded px-2 py-0.5 text-xs font-black uppercase ${
-                row.is_live ? "bg-red-600 text-white animate-pulse" : "bg-gray-200 text-gray-700"
-              }`}
+              className={`rounded px-2 py-0.5 text-xs font-black uppercase ${row.is_live ? "bg-red-600 text-white animate-pulse" : "bg-gray-200 text-gray-700"
+                }`}
             >
               {row.is_live ? "LIVE" : "Arxivat"}
             </span>
@@ -2993,14 +3001,24 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
     );
   }
 
+  const isTeamApplication =
+    typeof row.subject === "string" &&
+    row.subject.toLowerCase().includes("escuderia");
+
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <b className="text-base text-gray-900">{row.name}</b>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="text-base text-gray-900">{row.name}</b>
+          {isTeamApplication && (
+            <span className="rounded bg-yellow-400 px-2 py-0.5 text-[10px] font-black uppercase text-red-800">
+              🏁 Sol·licitud d&apos;escuderia
+            </span>
+          )}
+        </div>
         <span
-          className={`rounded px-2 py-0.5 text-xs font-black uppercase ${
-            row.status === "new" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-600"
-          }`}
+          className={`rounded px-2 py-0.5 text-xs font-black uppercase ${row.status === "new" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-600"
+            }`}
         >
           {row.status === "new" ? "Nou" : "Llegit"}
         </span>
@@ -3054,7 +3072,7 @@ function CmsEditor({
       ["name", "Nom del membre", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
       ["number", "Dorsal", "input"],
-      ["role", "Funció (Pilot, Copilot, Cap d'equip...)", "input"],
+      ["role", "Funció (Propietari, Fundador, Director, Pilot, Copilot...)", "input"],
       ["car_id", "Vehicle assignat", "relation-car"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],
@@ -3206,9 +3224,8 @@ function CmsEditor({
                     />
                   )}
                   <label
-                    className={`inline-flex cursor-pointer items-center justify-center rounded-lg border bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-800 shadow-sm hover:bg-gray-100 transition ${
-                      uploadingField === name ? "pointer-events-none opacity-60" : ""
-                    }`}
+                    className={`inline-flex cursor-pointer items-center justify-center rounded-lg border bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-800 shadow-sm hover:bg-gray-100 transition ${uploadingField === name ? "pointer-events-none opacity-60" : ""
+                      }`}
                   >
                     <span>{uploadingField === name ? "Pujant la imatge…" : "Pujar imatge des del disc"}</span>
                     <input
@@ -3279,13 +3296,20 @@ function CmsEditor({
                   <option value="dns">DNS — No ha sortit</option>
                 </select>
               ) : (
-                <input
-                  required={required(name)}
-                  type={type === "number" ? "number" : "text"}
-                  value={form[name] ?? ""}
-                  onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-                  className="w-full rounded-lg border px-3 py-2 text-sm focus:border-red-600 focus:outline-none"
-                />
+                <>
+                  <input
+                    required={required(name)}
+                    type={type === "number" ? "number" : "text"}
+                    value={form[name] ?? ""}
+                    onChange={(e) => setForm({ ...form, [name]: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2 text-sm focus:border-red-600 focus:outline-none"
+                  />
+                  {tab === "drivers" && name === "role" && (
+                    <p className="mt-1 text-[11px] font-medium text-gray-500">
+                      💡 {OWNER_ROLES_HINT}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           );
