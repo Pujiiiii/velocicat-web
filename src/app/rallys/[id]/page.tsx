@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const year = e.start_date ? new Date(e.start_date).getFullYear() : "";
   const title = `${e.name} ${year} | Calendari i Resultats VelociCAT`;
-  const description = `Tota la informació, temps en directe i resultats oficials de ${e.name} amb VelociCAT Racing Team.`;
+  const description = `Tota la informació, temps en directe i resultats oficials de ${e.name} amb VelociCAT Junior Team.`;
 
   return {
     title,

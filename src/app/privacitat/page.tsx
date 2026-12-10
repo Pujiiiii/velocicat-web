@@ -3,9 +3,9 @@ import LegalDocumentView from "../../components/LegalDocumentView";
 import { PRIVACY_POLICY } from "../../content/legal";
 
 export const metadata: Metadata = {
-  title: "Política de Privacitat | VelociCAT Racing Team",
+  title: "Política de Privacitat | VelociCAT Junior Team",
   description:
-    "Política de privacitat i informació sobre protecció de dades personals (RGPD) de VelociCAT Racing Team.",
+    "Política de privacitat i informació sobre protecció de dades personals (RGPD) de VelociCAT Junior Team.",
   alternates: { canonical: "/privacitat" },
 };
 

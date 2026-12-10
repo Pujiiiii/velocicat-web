@@ -6,13 +6,13 @@ import { supabase } from "../../utils/supabase";
 export const revalidate = 30;
 
 export const metadata: Metadata = {
-  title: "Calendari de Rallys | VelociCAT Racing Team",
+  title: "Calendari de Rallys | VelociCAT Junior Team",
   description:
-    "Calendari mensual oficial de ral·lis, ral·li-sprints i pujades en costa de VelociCAT Racing Team. Consulta dates i disponibilitat de vehicles.",
+    "Calendari mensual oficial de ral·lis, ral·li-sprints i pujades en costa de VelociCAT Junior Team. Consulta dates i disponibilitat de vehicles.",
   alternates: { canonical: "/rallys" },
   openGraph: {
-    title: "Calendari de Rallys | VelociCAT Racing Team",
-    description: "Consulta el calendari mensual de competicions i reserva vehicle amb VelociCAT.",
+    title: "Calendari de Rallys | VelociCAT Junior Team",
+    description: "Consulta el calendari mensual de competicions i reserva vehicle amb VelociCAT Junior Team.",
   },
 };
 

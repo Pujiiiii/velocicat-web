@@ -55,8 +55,13 @@ export default function EventRecommendationsModal({
         status: "finalitzada",
         rental_rate: 1800,
         created_at: "2026-09-01T10:00:00.000Z",
-        customers: { name: "Marc Rovira Soler", phone: "622114455" },
-        rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Peugeot 208 Rally4", fia_group: "Rally4" },
+        customers: {
+          name: "Marc Rovira Soler",
+          phone: "622114455",
+          email: "marc.rovira@exemple.cat",
+          marketing_opt_in: true,
+        },
+        rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
         rally_events: { name: "Ral·li de la Terrissa", event_type: event.event_type || "rally" },
       },
       {
@@ -67,8 +72,13 @@ export default function EventRecommendationsModal({
         status: "confirmada",
         rental_rate: 1900,
         created_at: "2026-07-01T10:00:00.000Z",
-        customers: { name: "Marc Rovira Soler", phone: "622114455" },
-        rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Peugeot 208 Rally4", fia_group: "Rally4" },
+        customers: {
+          name: "Marc Rovira Soler",
+          phone: "622114455",
+          email: "marc.rovira@exemple.cat",
+          marketing_opt_in: true,
+        },
+        rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
         rally_events: { name: "Ral·li Osona", event_type: event.event_type || "rally" },
       },
       {
@@ -79,8 +89,13 @@ export default function EventRecommendationsModal({
         status: "finalitzada",
         rental_rate: 2200,
         created_at: "2026-09-20T10:00:00.000Z",
-        customers: { name: "Jordi Pratdesaba", phone: "633887799" },
-        rally_cars: { model: cars.find((c) => c.id === car2Id)?.model || "Renault Clio Rally5", fia_group: "Rally5" },
+        customers: {
+          name: "Jordi Pratdesaba",
+          phone: "633887799",
+          email: "jordi.prat@exemple.cat",
+          marketing_opt_in: true,
+        },
+        rally_cars: { model: cars.find((c) => c.id === car2Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
         rally_events: { name: "Rallysprint de Sant Julià", event_type: "rally_sprint" },
       },
       {
@@ -91,8 +106,13 @@ export default function EventRecommendationsModal({
         status: "finalitzada",
         rental_rate: 1850,
         created_at: "2026-05-15T10:00:00.000Z",
-        customers: { name: "Albert Vinyoles", phone: "644223311" },
-        rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Peugeot 208 Rally4", fia_group: "Rally4" },
+        customers: {
+          name: "Albert Vinyoles",
+          phone: "644223311",
+          email: "albert.vinyoles@exemple.cat",
+          marketing_opt_in: false,
+        },
+        rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
         rally_events: { name: "Ral·li Empordà", event_type: event.event_type || "rally" },
       },
     ];
@@ -206,7 +226,7 @@ export default function EventRecommendationsModal({
             </div>
             <h3 className="text-lg font-black text-gray-900 uppercase">Cap vehicle assignat a aquesta cursa</h3>
             <p className="mt-1 text-sm text-gray-500 max-w-md mx-auto">
-              Per generar recomanacions de clients, primer edita aquesta cursa i assigna-li vehicles de la flota.
+              Per generar recomanacions de clients, primer edita aquesta cursa i assigna-li vehicles de competició disponibles.
             </p>
           </div>
         ) : (
@@ -379,15 +399,24 @@ export default function EventRecommendationsModal({
                                     #{cIdx + 1}
                                   </div>
                                   <div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                       <h5 className="text-base font-black text-gray-900">{client.name}</h5>
                                       {isContacted && (
                                         <span className="rounded bg-green-100 px-2 py-0.5 text-[10px] font-black uppercase text-green-800">
                                           ✓ Contactat
                                         </span>
                                       )}
+                                      {client.marketingOptIn === true ? (
+                                        <span className="rounded bg-yellow-100 px-2 py-0.5 text-[10px] font-black uppercase text-yellow-900">
+                                          📧 Comercial RGPD autoritzat
+                                        </span>
+                                      ) : client.marketingOptIn === false ? (
+                                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900">
+                                          ⚠️ Sense consentiment comercial
+                                        </span>
+                                      ) : null}
                                     </div>
-                                    <div className="flex items-center gap-3 text-xs text-gray-500 font-medium">
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 font-medium">
                                       {client.phone ? (
                                         <a
                                           href={`tel:${client.phone}`}
@@ -397,6 +426,17 @@ export default function EventRecommendationsModal({
                                         </a>
                                       ) : (
                                         <span className="text-gray-400">Sense telèfon</span>
+                                      )}
+                                      {client.email && (
+                                        <>
+                                          <span>·</span>
+                                          <a
+                                            href={`mailto:${client.email}`}
+                                            className="font-mono text-gray-700 hover:text-blue-600 transition"
+                                          >
+                                            ✉️ {client.email}
+                                          </a>
+                                        </>
                                       )}
                                       <span>·</span>
                                       <span>Reserves prèvies: <b>{client.stats.totalBookings}</b></span>
@@ -474,6 +514,17 @@ export default function EventRecommendationsModal({
                                         className="rounded-lg bg-white border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-100 transition shadow-sm flex items-center gap-1.5"
                                       >
                                         📞 Trucar
+                                      </a>
+                                    )}
+                                    {client.email && (
+                                      <a
+                                        href={`mailto:${client.email}?subject=${encodeURIComponent(
+                                          `${activeRec.car.model} disponible per a ${event.name} · VelociCAT Junior Team`
+                                        )}&body=${encodeURIComponent(currentMessage)}`}
+                                        onClick={() => handleMarkContacted(client)}
+                                        className="rounded-lg bg-yellow-400 border border-yellow-300 px-3 py-1.5 text-xs font-black text-gray-950 hover:bg-yellow-300 transition shadow-sm flex items-center gap-1.5"
+                                      >
+                                        ✉️ Enviar email
                                       </a>
                                     )}
                                   </div>

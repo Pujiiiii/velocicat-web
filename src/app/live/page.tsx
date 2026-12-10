@@ -6,13 +6,13 @@ import { supabase } from "../../utils/supabase";
 export const revalidate = 15;
 
 export const metadata: Metadata = {
-  title: "Rally LIVE en Directe | VelociCAT Racing Team",
+  title: "Rally LIVE en Directe | VelociCAT Junior Team",
   description:
-    "Seguiment en directe dels temps, trams i posicions de VelociCAT Racing Team a les proves del Campionat de Catalunya de Ral·lis. S'actualitza automàticament.",
+    "Seguiment en directe dels temps, trams i posicions de VelociCAT Junior Team a les proves del Campionat de Catalunya de Ral·lis. S'actualitza automàticament.",
   alternates: { canonical: "/live" },
   openGraph: {
-    title: "Rally LIVE en Directe | VelociCAT",
-    description: "Temps tram a tram i posicions oficials en viu de l'equip VelociCAT Racing Team.",
+    title: "Rally LIVE en Directe | VelociCAT Junior Team",
+    description: "Temps tram a tram i posicions oficials en viu de l'equip VelociCAT Junior Team.",
   },
 };
 

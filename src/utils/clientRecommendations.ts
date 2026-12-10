@@ -14,7 +14,12 @@ export interface BookingRecord {
   status: string;
   rental_rate?: number | null;
   created_at?: string;
-  customers?: { name?: string | null; phone?: string | null } | null;
+  customers?: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    marketing_opt_in?: boolean | null;
+  } | null;
   rally_cars?: { model?: string | null; fia_group?: string | null } | null;
   rally_events?: { name?: string | null; start_date?: string | null; event_type?: string | null } | null;
 }
@@ -26,6 +31,7 @@ export interface ContactRecord {
   email?: string | null;
   subject?: string | null;
   message?: string | null;
+  marketing_opt_in?: boolean | null;
   created_at?: string;
 }
 
@@ -55,6 +61,8 @@ export interface RecommendedClient {
   customerId: number | string;
   name: string;
   phone: string;
+  email: string;
+  marketingOptIn: boolean | null;
   score: number; // 0 - 99%
   affinityLabel: "Molt Alta" | "Alta" | "Mitjana" | "Bàsica";
   reasons: string[];
@@ -164,13 +172,15 @@ export function calculateEventRecommendations({
   const eventCars = allCars.filter((c) => assignedCarIds.includes(c.id));
   const eventDates = formatDatesCatalan(targetEvent.start_date, targetEvent.end_date);
 
-  // 1. Agrupar l'històric per client (identificat per telèfon net o customer_id)
+  // 1. Agrupar l'històric per client (identificat per telèfon net, email o customer_id)
   const clientMap = new Map<
     string,
     {
       customerId: number | string;
       name: string;
       phone: string;
+      email: string;
+      marketingOptIn: boolean | null;
       bookings: BookingRecord[];
       contacts: ContactRecord[];
     }
@@ -178,46 +188,70 @@ export function calculateEventRecommendations({
 
   for (const b of allBookings) {
     const rawPhone = b.customers?.phone || "";
-    const cleanPhone = sanitizePhone(rawPhone) || `id-${b.customer_id}`;
+    const rawEmail = b.customers?.email?.trim().toLowerCase() || "";
+    const cleanKey = sanitizePhone(rawPhone) || rawEmail || `id-${b.customer_id}`;
     const clientName = b.customers?.name?.trim() || "Pilot Registrat";
 
-    if (!clientMap.has(cleanPhone)) {
-      clientMap.set(cleanPhone, {
+    if (!clientMap.has(cleanKey)) {
+      clientMap.set(cleanKey, {
         customerId: b.customer_id,
         name: clientName,
         phone: rawPhone,
+        email: rawEmail,
+        marketingOptIn:
+          typeof b.customers?.marketing_opt_in === "boolean" ? b.customers.marketing_opt_in : null,
         bookings: [],
         contacts: [],
       });
     }
 
-    const entry = clientMap.get(cleanPhone)!;
-    // Si tenim un nom més complet, l'actualitzem
+    const entry = clientMap.get(cleanKey)!;
+    // Si tenim un nom, telèfon, email o consentiment més complets, els actualitzem
     if (clientName && (!entry.name || entry.name === "Pilot Registrat")) {
       entry.name = clientName;
     }
     if (rawPhone && !entry.phone) {
       entry.phone = rawPhone;
     }
+    if (rawEmail && !entry.email) {
+      entry.email = rawEmail;
+    }
+    if (b.customers?.marketing_opt_in === true) {
+      entry.marketingOptIn = true;
+    } else if (entry.marketingOptIn === null && b.customers?.marketing_opt_in === false) {
+      entry.marketingOptIn = false;
+    }
     entry.bookings.push(b);
   }
 
-  // Afegir també contactes de contact_messages que tinguin telèfon
+  // Afegir també contactes de contact_messages que tinguin telèfon o email
   for (const msg of allContacts) {
-    if (!msg.phone) continue;
     const cleanPhone = sanitizePhone(msg.phone);
-    if (!cleanPhone) continue;
+    const rawEmail = msg.email?.trim().toLowerCase() || "";
+    const cleanKey = cleanPhone || rawEmail;
+    if (!cleanKey) continue;
 
-    if (!clientMap.has(cleanPhone)) {
-      clientMap.set(cleanPhone, {
+    if (!clientMap.has(cleanKey)) {
+      clientMap.set(cleanKey, {
         customerId: `msg-${msg.id}`,
         name: msg.name?.trim() || "Lead Contacte",
-        phone: msg.phone,
+        phone: msg.phone || "",
+        email: rawEmail,
+        marketingOptIn: typeof msg.marketing_opt_in === "boolean" ? msg.marketing_opt_in : null,
         bookings: [],
         contacts: [],
       });
     }
-    clientMap.get(cleanPhone)!.contacts.push(msg);
+
+    const entry = clientMap.get(cleanKey)!;
+    if (rawEmail && !entry.email) entry.email = rawEmail;
+    if (msg.phone && !entry.phone) entry.phone = msg.phone;
+    if (msg.marketing_opt_in === true) {
+      entry.marketingOptIn = true;
+    } else if (entry.marketingOptIn === null && msg.marketing_opt_in === false) {
+      entry.marketingOptIn = false;
+    }
+    entry.contacts.push(msg);
   }
 
   // 2. Per a cada vehicle assignat a la cursa
@@ -383,6 +417,8 @@ export function calculateEventRecommendations({
         customerId: client.customerId,
         name: client.name,
         phone: client.phone,
+        email: client.email,
+        marketingOptIn: client.marketingOptIn,
         score: finalScore,
         affinityLabel,
         reasons,

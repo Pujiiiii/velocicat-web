@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "../../utils/supabase";
 import EventRecommendationsModal from "../../components/admin/EventRecommendationsModal";
-import { isTeamOwner, OWNER_ROLES_HINT } from "../../utils/teamRoles";
+import { CONTACT_SUBJECTS, resolveContactSubject } from "../../utils/contactSubjects";
 
 type Row = Record<string, any>;
 type Option = {
@@ -12,7 +12,9 @@ type Option = {
   label: string;
   eventType?: string;
   number?: string;
+  slug?: string;
   carId?: number;
+  ownedCarIds?: number[];
   role?: string;
   fiaGroup?: string;
   startDate?: string;
@@ -20,50 +22,69 @@ type Option = {
 type Relations = { events: Option[]; drivers: Option[]; cars: Option[] };
 
 type Tab =
-  | "flota"
+  | "vehicles"
   | "events"
   | "bookings"
-  | "results"
-  | "drivers"
-  | "news"
-  | "gallery"
-  | "sponsors"
-  | "live"
   | "contacts"
+  | "drivers"
+  | "results"
+  | "live"
   | "profile";
 
-const tabMeta: Record<Tab, { label: string; icon: string }> = {
-  flota: { label: "La Flota", icon: "🏎️" },
-  events: { label: "Rallys", icon: "🏁" },
-  bookings: { label: "Reserves", icon: "📅" },
-  results: { label: "Resultats", icon: "🏆" },
-  drivers: { label: "Equip & Pilots", icon: "👥" },
-  news: { label: "Notícies", icon: "📰" },
-  gallery: { label: "Galeria", icon: "📸" },
-  sponsors: { label: "Patrocinadors", icon: "🤝" },
-  live: { label: "Rally LIVE", icon: "🔴" },
-  contacts: { label: "Missatges", icon: "💬" },
-  profile: { label: "Escuderia", icon: "⚙️" },
+const tabMeta: Record<Tab, { label: string; icon: string; subtitle: string }> = {
+  vehicles: {
+    label: "Vehicles",
+    icon: "🏎️",
+    subtitle: "Gestiona el Ford Focus de cessió, els cotxes en propietat dels pilots i les fotografies",
+  },
+  events: {
+    label: "Calendari",
+    icon: "📅",
+    subtitle: "Proves oficials, dates del calendari mensual, assignació de vehicles i recomanacions IA",
+  },
+  bookings: {
+    label: "Cessió / Reserves",
+    icon: "📋",
+    subtitle: "Sol·licituds de cessió dels vehicles de competició des del calendari",
+  },
+  contacts: {
+    label: "Missatges",
+    icon: "💬",
+    subtitle: "Consultes rebudes del formulari web, consentiments RGPD i estat de sincronització amb Brevo",
+  },
+  drivers: {
+    label: "Pilots",
+    icon: "👥",
+    subtitle: "Perfils públics, fotografia d'en Pau Riera (Junior Racing Team) i cotxes en propietat",
+  },
+  results: {
+    label: "Palmarès",
+    icon: "🏆",
+    subtitle: "Resultats oficials vinculats al palmarès de cada pilot (amb corones de podi) i fitxes de ral·li",
+  },
+  live: {
+    label: "Rally LIVE",
+    icon: "🔴",
+    subtitle: "Seguiment en directe, extracció automàtica de cronos i consolidació al palmarès",
+  },
+  profile: {
+    label: "Xarxes / Footer",
+    icon: "⚙️",
+    subtitle: "Enllaços de xarxes socials que apareixen al peu de pàgina de tota la web",
+  },
 };
 
 const cmsTableOf: Record<string, string> = {
   profile: "team_profile",
   drivers: "drivers",
-  news: "news_posts",
-  sponsors: "sponsors",
   results: "rally_results",
-  gallery: "gallery_items",
   live: "live_updates",
   contacts: "contact_messages",
 };
 
 const requiredFields: Partial<Record<Tab, string[]>> = {
-  profile: ["name"],
   drivers: ["name", "role"],
-  news: ["title", "slug"],
-  sponsors: ["name"],
   results: ["season"],
-  gallery: ["image_url"],
   live: ["event_id", "message"],
 };
 
@@ -76,7 +97,7 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  const [activeTab, setActiveTab] = useState<Tab>("flota");
+  const [activeTab, setActiveTab] = useState<Tab>("vehicles");
 
   // Dades principals
   const [cotxes, setCotxes] = useState<any[]>([]);
@@ -90,6 +111,9 @@ export default function AdminPage() {
   const [editingItem, setEditingItem] = useState<Row | null>(null);
   const [relations, setRelations] = useState<Relations>({ events: [], drivers: [], cars: [] });
   const [carFilterResults, setCarFilterResults] = useState<number | "all">("all");
+  const [driverFilterResults, setDriverFilterResults] = useState<number | "all">("all");
+  const [contactSubjectFilter, setContactSubjectFilter] = useState<string>("all");
+  const [contactStatusFilter, setContactStatusFilter] = useState<"all" | "new">("all");
   const [mostrarModalConsolidar, setMostrarModalConsolidar] = useState(false);
   const [consolidarEventId, setConsolidarEventId] = useState<number | null>(null);
   const [recomanacionsEvent, setRecomanacionsEvent] = useState<any | null>(null);
@@ -144,7 +168,7 @@ export default function AdminPage() {
   const loadRelations = useCallback(async () => {
     const [eventsRes, driversRes, carsRes] = await Promise.all([
       supabase.from("rally_events").select("id,name,start_date,event_type").order("start_date", { ascending: false }),
-      supabase.from("drivers").select("id,name,number,car_id,role").order("name"),
+      supabase.from("drivers").select("id,name,slug,number,car_id,owned_car_ids,role").order("name"),
       supabase.from("rally_cars").select("id,model,fia_group").order("model"),
     ]);
 
@@ -155,13 +179,23 @@ export default function AdminPage() {
         eventType: e.event_type,
         startDate: e.start_date,
       })),
-      drivers: (driversRes.data || []).map((d: any) => ({
-        id: Number(d.id),
-        label: String(d.name) + (d.number ? " #" + d.number : ""),
-        number: d.number ? String(d.number) : "",
-        carId: d.car_id ? Number(d.car_id) : undefined,
-        role: d.role,
-      })),
+      drivers: (driversRes.data || []).map((d: any) => {
+        const ownedCarIds = Array.from(
+          new Set([
+            ...(d.car_id ? [Number(d.car_id)] : []),
+            ...(Array.isArray(d.owned_car_ids) ? d.owned_car_ids.map((id: unknown) => Number(id)) : []),
+          ])
+        ).filter((id) => Number.isInteger(id));
+        return {
+          id: Number(d.id),
+          label: String(d.name) + (d.number ? " #" + d.number : ""),
+          slug: d.slug ? String(d.slug) : undefined,
+          number: d.number ? String(d.number) : "",
+          carId: d.car_id ? Number(d.car_id) : undefined,
+          ownedCarIds,
+          role: d.role,
+        };
+      }),
       cars: (carsRes.data || []).map((c: any) => ({
         id: Number(c.id),
         label: String(c.model) + (c.fia_group ? " · " + c.fia_group : ""),
@@ -208,10 +242,9 @@ export default function AdminPage() {
     if (!table) return;
 
     let q = supabase.from(table).select("*");
-    if (tabName === "news") q = q.order("created_at", { ascending: false });
-    else if (tabName === "profile") q = q.order("id").limit(1);
+    if (tabName === "profile") q = q.order("id").limit(1);
     else if (tabName === "results") q = q.order("season", { ascending: false }).order("id", { ascending: false });
-    else if (tabName === "live") q = q.order("created_at", { ascending: false });
+    else if (tabName === "live" || tabName === "contacts") q = q.order("created_at", { ascending: false });
     else q = q.order("id", { ascending: false });
 
     const { data, error: qErr } = await q;
@@ -411,19 +444,19 @@ export default function AdminPage() {
       return;
     }
     setMostrarModalCotxe(false);
-    setSuccessMsg(cotxeEditant ? "Vehicle actualitzat correctament" : "Vehicle afegit a la flota");
+    setSuccessMsg(cotxeEditant ? "Vehicle actualitzat correctament" : "Vehicle afegit correctament");
     carregarCotxes();
     loadRelations();
   };
 
   const eliminarCotxe = async (id: number) => {
-    if (confirm("Estàs segur que vols eliminar aquest vehicle de la flota?")) {
+    if (confirm("Estàs segur que vols eliminar aquest vehicle?")) {
       const { error: err } = await supabase.from("rally_cars").delete().eq("id", id);
       if (err) {
         setError("No s'ha pogut eliminar el vehicle: " + err.message);
         return;
       }
-      setSuccessMsg("Vehicle eliminat de la flota");
+      setSuccessMsg("Vehicle eliminat correctament");
       carregarCotxes();
       loadRelations();
     }
@@ -542,8 +575,8 @@ export default function AdminPage() {
     const table = cmsTableOf[activeTab];
     if (!table) return;
 
-    if (["drivers", "news"].includes(activeTab)) {
-      const source = String(data.slug || data.name || data.title || "");
+    if (activeTab === "drivers") {
+      const source = String(data.slug || data.name || "");
       data = { ...data, slug: makeSlug(source) };
     }
 
@@ -551,10 +584,8 @@ export default function AdminPage() {
       if (data[key] === null || data[key] === undefined || String(data[key]).trim() === "") {
         const fieldLabels: Record<string, string> = {
           name: "nom",
-          slug: "slug",
-          title: "títol",
+          role: "funció",
           season: "temporada",
-          image_url: "imatge",
           event_id: "rally",
           message: "missatge",
         };
@@ -564,17 +595,12 @@ export default function AdminPage() {
     }
 
     const urlFields = [
-      "hero_image",
-      "logo_url",
       "photo_url",
-      "cover_image",
-      "image_url",
       "instagram_url",
       "facebook_url",
       "youtube_url",
       "tiktok_url",
       "social_url",
-      "website_url",
     ];
     for (const key of urlFields) {
       const value = String(data[key] || "").trim();
@@ -589,24 +615,9 @@ export default function AdminPage() {
       }
     }
 
-    if (data.email) {
-      const em = String(data.email).trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-        setError("Error: introdueix una adreça de correu vàlida.");
-        return;
-      }
-    }
-
     const allowedFields: Record<string, string[]> = {
       profile: [
         "name",
-        "tagline",
-        "story",
-        "hero_image",
-        "logo_url",
-        "location",
-        "email",
-        "phone",
         "instagram_url",
         "facebook_url",
         "youtube_url",
@@ -626,8 +637,6 @@ export default function AdminPage() {
         "social_url",
         "published",
       ],
-      news: ["title", "slug", "excerpt", "content", "cover_image", "category", "published", "published_at"],
-      sponsors: ["name", "logo_url", "website_url", "tier", "description", "published", "sort_order"],
       results: [
         "event_id",
         "driver_id",
@@ -643,7 +652,6 @@ export default function AdminPage() {
         "summary",
         "published",
       ],
-      gallery: ["title", "image_url", "caption", "category", "event_id", "season", "published"],
       live: ["event_id", "driver_id", "stage", "position", "category_position", "time", "gap", "message", "is_live"],
       contacts: [],
     };
@@ -651,6 +659,10 @@ export default function AdminPage() {
     const clean: Row = {};
     for (const key of allowedFields[activeTab] || []) {
       if (key in data) clean[key] = data[key];
+    }
+
+    if (activeTab === "profile" && !editingItem?.id && !clean.name) {
+      clean.name = "VelociCAT Junior Team";
     }
 
     if (activeTab === "results") {
@@ -688,10 +700,6 @@ export default function AdminPage() {
       }
     }
 
-    if (activeTab === "news" && clean.published && !clean.published_at) {
-      clean.published_at = new Date().toISOString();
-    }
-
     let res = editingItem?.id
       ? await supabase.from(table).update(clean).eq("id", editingItem.id)
       : await supabase.from(table).insert(clean);
@@ -721,6 +729,7 @@ export default function AdminPage() {
     setEditingItem(null);
     carregarCmsRows(activeTab);
     carregarComptadors();
+    if (activeTab === "drivers") loadRelations();
   };
 
   const finalitzarRallyLive = async () => {
@@ -756,13 +765,27 @@ export default function AdminPage() {
     }
   };
 
-  // Filtre de resultats
+  // Filtres de palmarès (vehicle + pilot) i missatges (motiu + estat)
   const filteredResults =
     activeTab === "results"
-      ? carFilterResults === "all"
-        ? cmsRows
-        : cmsRows.filter((r) => Number(r.car_id) === Number(carFilterResults))
-      : cmsRows;
+      ? cmsRows.filter((r) => {
+          const matchesCar = carFilterResults === "all" || Number(r.car_id) === Number(carFilterResults);
+          const matchesDriver =
+            driverFilterResults === "all" ||
+            Number(r.driver_id) === Number(driverFilterResults) ||
+            Number(r.copilot_id) === Number(driverFilterResults);
+          return matchesCar && matchesDriver;
+        })
+      : activeTab === "contacts"
+        ? cmsRows.filter((r) => {
+            const matchesStatus = contactStatusFilter === "all" || r.status === "new";
+            const matchesSubject =
+              contactSubjectFilter === "all" ||
+              resolveContactSubject(r.subject) === contactSubjectFilter ||
+              String(r.subject || "").toLowerCase() === contactSubjectFilter.toLowerCase();
+            return matchesStatus && matchesSubject;
+          })
+        : cmsRows;
 
   // Renderitzat de càrrega o login
   if (loading && !session) {
@@ -803,12 +826,12 @@ export default function AdminPage() {
         <div className="bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full border-t-8 border-yellow-400">
           <div className="text-center mb-8">
             <span className="text-xs font-black uppercase tracking-wider text-red-600 bg-red-50 px-3 py-1 rounded-full">
-              Panell Unificat
+              VelociCAT Junior Team
             </span>
             <h1 className="text-3xl font-black italic text-gray-950 uppercase mt-3">
               VELOCI<span className="text-yellow-500">CAT</span> Admin
             </h1>
-            <p className="text-sm text-gray-500 mt-1">Gestió completa de la flota, curses, resultats i contingut</p>
+            <p className="text-sm text-gray-500 mt-1">Gestió de vehicles, calendari, cessió, pilots, palmarès i Rally LIVE</p>
           </div>
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
             <div>
@@ -863,7 +886,7 @@ export default function AdminPage() {
             <div className="text-xl font-black italic uppercase tracking-wider">
               VELOCI<span className="text-yellow-400">CAT</span>
               <span className="ml-2 text-xs font-black uppercase text-gray-400 bg-gray-900 px-2 py-0.5 rounded border border-gray-800">
-                Panell Unificat
+                Junior Team · Admin
               </span>
             </div>
             <Link
@@ -921,7 +944,7 @@ export default function AdminPage() {
                       {contactesNousCount}
                     </span>
                   )}
-                  {tabKey === "flota" && cotxes.length > 0 && (
+                  {tabKey === "vehicles" && cotxes.length > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${isActive ? "bg-red-700 text-yellow-300" : "bg-gray-800 text-gray-400"
                         }`}
@@ -966,29 +989,29 @@ export default function AdminPage() {
 
       <main className="mx-auto max-w-7xl px-4 pt-2">
         {/* ========================================================= */}
-        {/* PESTANYA: LA FLOTA */}
+        {/* PESTANYA: VEHICLES */}
         {/* ========================================================= */}
-        {activeTab === "flota" && (
+        {activeTab === "vehicles" && (
           <section className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow-sm border">
               <div>
-                <h1 className="text-3xl font-black italic uppercase text-gray-900">La Flota de Vehicles</h1>
+                <h1 className="text-3xl font-black italic uppercase text-gray-900">Vehicles de Competició</h1>
                 <p className="text-sm font-medium text-gray-500 mt-1">
-                  Gestiona els cotxes de competició, tarifes de cessió i fotografies
+                  {tabMeta.vehicles.subtitle}
                 </p>
               </div>
               <button
                 onClick={obrirModalNouCotxe}
                 className="rounded-lg bg-yellow-400 px-5 py-2.5 font-black uppercase text-red-700 shadow-sm hover:bg-yellow-500 transition duration-150 hover:-translate-y-0.5"
               >
-                + Afegir Nou Cotxe
+                + Afegir Nou Vehicle
               </button>
             </div>
 
-            {/* KPI resum de la flota */}
+            {/* KPI resum dels vehicles */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                <span className="text-xs font-bold uppercase text-gray-500">Total Flota</span>
+                <span className="text-xs font-bold uppercase text-gray-500">Total Vehicles</span>
                 <p className="mt-1 text-2xl font-black text-gray-950">{cotxes.length}</p>
               </div>
               <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -1055,22 +1078,46 @@ export default function AdminPage() {
                       </div>
 
                       {/* Enllaços ràpids per al cotxe */}
-                      <div className="mt-4 pt-3 border-t flex items-center justify-between gap-2 text-xs">
-                        <Link
-                          href={`/flota/${c.id}`}
-                          target="_blank"
-                          className="font-bold text-gray-600 hover:text-red-600 transition flex items-center gap-1"
-                        >
-                          Fitxa pública ↗
-                        </Link>
+                      <div className="mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs">
+                        {String(c.model || "").toLowerCase().includes("focus") && c.ownership !== "particular" ? (
+                          <Link
+                            href="/junior-racing-team/ford-focus"
+                            target="_blank"
+                            className="font-bold text-gray-600 hover:text-red-600 transition flex items-center gap-1"
+                          >
+                            Fitxa Ford Focus ↗
+                          </Link>
+                        ) : (() => {
+                          const owners = relations.drivers.filter((d) =>
+                            d.ownedCarIds?.includes(Number(c.id))
+                          );
+                          if (owners.length > 0 && owners[0].slug) {
+                            return (
+                              <Link
+                                href={`/pilots/${owners[0].slug}`}
+                                target="_blank"
+                                className="font-bold text-gray-600 hover:text-red-600 transition flex items-center gap-1"
+                              >
+                                {owners[0].label}
+                                {owners.length > 1 ? ` (+${owners.length - 1})` : ""} ↗
+                              </Link>
+                            );
+                          }
+                          return (
+                            <span className="font-medium text-gray-400">
+                              {c.ownership === "particular" ? "Sense pilot vinculat" : "Cessió al calendari"}
+                            </span>
+                          );
+                        })()}
                         <button
                           onClick={() => {
                             setActiveTab("results");
                             setCarFilterResults(c.id);
+                            setDriverFilterResults("all");
                           }}
                           className="font-black text-yellow-600 hover:text-yellow-700 transition"
                         >
-                          Veure resultats →
+                          Veure palmarès →
                         </button>
                       </div>
                     </div>
@@ -1390,7 +1437,7 @@ export default function AdminPage() {
               <div>
                 <h1 className="text-3xl font-black italic uppercase text-gray-900">{tabMeta[activeTab].label}</h1>
                 <p className="text-sm font-medium text-gray-500 mt-1">
-                  Gestió de continguts i publicació al web oficial
+                  {tabMeta[activeTab].subtitle}
                 </p>
               </div>
 
@@ -1443,13 +1490,14 @@ export default function AdminPage() {
                       setSuccessMsg("");
                       setEditingItem(
                         activeTab === "profile"
-                          ? { published: true, name: "VelociCAT" }
+                          ? { name: "VelociCAT Junior Team" }
                           : activeTab === "results"
                             ? {
                               published: true,
                               season: new Date().getFullYear(),
                               status: "finished",
                               car_id: carFilterResults !== "all" ? carFilterResults : null,
+                              driver_id: driverFilterResults !== "all" ? driverFilterResults : null,
                             }
                             : { published: true, is_live: true, season: new Date().getFullYear() }
                       );
@@ -1474,10 +1522,39 @@ export default function AdminPage() {
               />
             )}
 
-            {/* Filtre específic per a resultats */}
+            {/* Nota informativa per a Xarxes / Footer */}
+            {activeTab === "profile" && (
+              <div className="rounded-xl border border-yellow-300 bg-yellow-50 p-4 text-xs font-medium text-yellow-950">
+                <b>ℹ️ Com funciona aquesta secció:</b> els enllaços de xarxes socials que desis aquí apareixen automàticament al peu de pàgina (footer) de tota la web. Els textos legals es gestionen a <code>src/content/legal.ts</code> i el text de <i>L&apos;escuderia</i> directament a la portada.
+              </div>
+            )}
+
+            {/* Filtres específics per a palmarès / resultats */}
             {activeTab === "results" && (
               <div className="flex flex-wrap items-center gap-3 bg-white p-4 rounded-xl border">
-                <span className="text-xs font-bold uppercase text-gray-600">Filtrar per vehicle:</span>
+                <span className="text-xs font-bold uppercase text-gray-600">Filtrar per pilot:</span>
+                <select
+                  value={driverFilterResults}
+                  onChange={(e) =>
+                    setDriverFilterResults(e.target.value === "all" ? "all" : Number(e.target.value))
+                  }
+                  className="rounded-lg border px-3 py-1.5 text-xs font-bold text-gray-800"
+                >
+                  <option value="all">Tots els pilots ({cmsRows.length})</option>
+                  {relations.drivers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.label} (
+                      {
+                        cmsRows.filter(
+                          (r) => Number(r.driver_id) === d.id || Number(r.copilot_id) === d.id
+                        ).length
+                      }
+                      )
+                    </option>
+                  ))}
+                </select>
+
+                <span className="text-xs font-bold uppercase text-gray-600 ml-1">Vehicle:</span>
                 <select
                   value={carFilterResults}
                   onChange={(e) =>
@@ -1492,14 +1569,69 @@ export default function AdminPage() {
                     </option>
                   ))}
                 </select>
-                {carFilterResults !== "all" && (
+
+                {(carFilterResults !== "all" || driverFilterResults !== "all") && (
                   <button
-                    onClick={() => setCarFilterResults("all")}
+                    onClick={() => {
+                      setCarFilterResults("all");
+                      setDriverFilterResults("all");
+                    }}
                     className="text-xs font-bold text-red-600 hover:underline"
                   >
-                    Netejar filtre
+                    Netejar filtres
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* Filtres específics per a missatges (5 motius + estat) */}
+            {activeTab === "contacts" && (
+              <div className="flex flex-wrap items-center gap-2 bg-white p-4 rounded-xl border">
+                <button
+                  type="button"
+                  onClick={() => setContactStatusFilter(contactStatusFilter === "new" ? "all" : "new")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
+                    contactStatusFilter === "new"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-blue-50 text-blue-800 hover:bg-blue-100"
+                  }`}
+                >
+                  Només nous ({cmsRows.filter((r) => r.status === "new").length})
+                </button>
+                <span className="text-gray-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => setContactSubjectFilter("all")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
+                    contactSubjectFilter === "all"
+                      ? "bg-gray-950 text-yellow-400 shadow-sm"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  Tots els motius ({cmsRows.length})
+                </button>
+                {CONTACT_SUBJECTS.map((subj) => {
+                  const count = cmsRows.filter(
+                    (r) =>
+                      resolveContactSubject(r.subject) === subj ||
+                      String(r.subject || "").toLowerCase() === subj.toLowerCase()
+                  ).length;
+                  const active = contactSubjectFilter === subj;
+                  return (
+                    <button
+                      key={subj}
+                      type="button"
+                      onClick={() => setContactSubjectFilter(subj)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        active
+                          ? "bg-red-600 text-white shadow-sm"
+                          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      }`}
+                    >
+                      {subj} ({count})
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -1615,7 +1747,7 @@ export default function AdminPage() {
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl my-8">
             <div className="flex justify-between items-center border-b pb-3">
               <h2 className="text-2xl font-black italic uppercase text-gray-900">
-                {cotxeEditant ? "Editar Vehicle" : "Nou Vehicle a la Flota"}
+                {cotxeEditant ? "Editar Vehicle" : "Nou Vehicle de Competició"}
               </h2>
               <button
                 onClick={() => setMostrarModalCotxe(false)}
@@ -1854,7 +1986,7 @@ export default function AdminPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                  Assignar vehicles de la flota per a aquest rally:
+                  Assignar vehicles disponibles per a aquesta prova:
                 </label>
                 <div className="space-y-1 max-h-36 overflow-y-auto border rounded-lg p-3">
                   {cotxes.map((c) => (
@@ -2115,7 +2247,7 @@ function ConsolidarResultatsModal({
       onRefreshLive();
       onRefreshResults();
       onSuccess(
-        `S'han publicat correctament ${savedCount} resultats oficials a la web, flota i pilots!`
+        `S'han publicat correctament ${savedCount} resultats oficials al palmarès dels pilots i al calendari!`
       );
       onClose();
     } catch (err: any) {
@@ -2371,7 +2503,7 @@ function ConsolidarResultatsModal({
                 onChange={(e) => setPublishResults(e.target.checked)}
                 className="h-4 w-4 rounded text-red-600 focus:ring-red-500"
               />
-              <span>Publicar directament a la web (visible a Resultats, Cotxe i Pilot)</span>
+              <span>Publicar directament al web (visible al Palmarès del pilot i fitxa del ral·li)</span>
             </label>
           </div>
 
@@ -2873,13 +3005,28 @@ function LiveSyncStation({
 
 function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Relations }) {
   if (tab === "profile") {
+    const socials = [
+      row.instagram_url ? `Instagram: ${row.instagram_url}` : null,
+      row.youtube_url ? `YouTube: ${row.youtube_url}` : null,
+      row.facebook_url ? `Facebook: ${row.facebook_url}` : null,
+      row.tiktok_url ? `TikTok: ${row.tiktok_url}` : null,
+    ].filter(Boolean);
     return (
       <div>
-        <b className="text-base text-gray-900">{row.name}</b>
-        <p className="text-xs text-gray-500 mt-0.5">{row.tagline || "Sense tagline"}</p>
-        <p className="text-xs text-gray-400 mt-1">
-          {row.email || ""} {row.phone ? `· ${row.phone}` : ""} {row.location ? `· ${row.location}` : ""}
-        </p>
+        <b className="text-base text-gray-900">Xarxes socials del peu de pàgina (Footer)</b>
+        {socials.length > 0 ? (
+          <ul className="mt-1.5 space-y-0.5 text-xs text-gray-600">
+            {socials.map((item) => (
+              <li key={item} className="truncate font-mono">
+                {item}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-gray-400 mt-1">
+            Cap xarxa configurada encara (es mostra l&apos;Instagram oficial per defecte).
+          </p>
+        )}
       </div>
     );
   }
@@ -2894,6 +3041,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
     const ownedLabels = ownedIds
       .map((id) => relations.cars.find((c) => c.id === id)?.label)
       .filter(Boolean);
+    const isPauRiera = String(row.name || "").toLowerCase().includes("pau riera");
     return (
       <div className="flex items-center gap-3">
         {row.photo_url ? (
@@ -2904,9 +3052,20 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           </div>
         )}
         <div>
-          <b className="text-base text-gray-900">
-            {row.name} {row.number ? `#${row.number}` : ""}
-          </b>
+          <div className="flex flex-wrap items-center gap-2">
+            <b className="text-base text-gray-900">
+              {row.name} {row.number ? `#${row.number}` : ""}
+            </b>
+            {row.slug && row.published && (
+              <Link
+                href={`/pilots/${row.slug}`}
+                target="_blank"
+                className="text-[11px] font-bold text-gray-500 hover:text-red-600 transition"
+              >
+                Perfil públic ↗
+              </Link>
+            )}
+          </div>
           <p className="text-xs text-gray-500">
             {row.role} {ownedLabels.length ? `· ${ownedLabels.join(", ")}` : ""} {row.championship ? `· ${row.championship}` : ""}
           </p>
@@ -2917,50 +3076,12 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             >
               {row.published ? "Visible al web" : "Esborrany"}
             </span>
-            {isTeamOwner(row) && (
-              <span className="inline-block rounded bg-gray-950 px-2 py-0.5 text-[10px] font-black uppercase text-yellow-400">
-                ⭐ Propietari / Direcció
+            {isPauRiera && (
+              <span className="inline-block rounded bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase text-white">
+                🎯 Foto Junior Racing Team
               </span>
             )}
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === "news") {
-    return (
-      <div className="flex items-center gap-3">
-        {row.cover_image && (
-          <img src={row.cover_image} alt={row.title} className="h-14 w-20 rounded-lg object-cover border shrink-0" />
-        )}
-        <div>
-          <b className="text-base text-gray-900">{row.title}</b>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {row.category} · Slug: <code className="text-[11px] bg-gray-100 px-1 rounded">{row.slug}</code>
-          </p>
-          <span
-            className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-black uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
-              }`}
-          >
-            {row.published ? "Publicada" : "Esborrany"}
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === "sponsors") {
-    return (
-      <div className="flex items-center gap-3">
-        {row.logo_url && (
-          <img src={row.logo_url} alt={row.name} className="h-10 w-20 object-contain bg-gray-50 rounded p-1 border" />
-        )}
-        <div>
-          <b className="text-base text-gray-900">{row.name}</b>
-          <p className="text-xs text-gray-500">
-            Tier: {row.tier} · Ordre: {row.sort_order ?? 0}
-          </p>
         </div>
       </div>
     );
@@ -2971,10 +3092,17 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
     const dr = relations.drivers.find((d) => d.id === Number(row.driver_id));
     const cp = relations.drivers.find((d) => d.id === Number(row.copilot_id));
     const cr = relations.cars.find((c) => c.id === Number(row.car_id));
+    const bestPos =
+      row.status === "finished" || !row.status
+        ? [row.category_position, row.overall_position]
+            .map((p) => Number(p))
+            .filter((p) => p >= 1 && p <= 3)
+            .sort((a, b) => a - b)[0]
+        : undefined;
 
     return (
       <div className="space-y-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded bg-yellow-400 px-2 py-0.5 text-xs font-black uppercase text-red-700">
             Temporada {row.season}
           </span>
@@ -2985,6 +3113,21 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           >
             {row.published ? "Publicat" : "Ocult"}
           </span>
+          {bestPos === 1 && (
+            <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
+              🥇 Corona Or
+            </span>
+          )}
+          {bestPos === 2 && (
+            <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-black uppercase text-slate-700">
+              🥈 Corona Plata
+            </span>
+          )}
+          {bestPos === 3 && (
+            <span className="rounded bg-orange-100 px-2 py-0.5 text-[10px] font-black uppercase text-orange-800">
+              🥉 Corona Bronze
+            </span>
+          )}
         </div>
 
         <div className="text-sm font-black text-gray-900">
@@ -3025,20 +3168,6 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
     );
   }
 
-  if (tab === "gallery") {
-    return (
-      <div className="flex items-center gap-3">
-        {row.image_url && <img src={row.image_url} alt="Galeria" className="h-14 w-20 rounded-lg object-cover border" />}
-        <div>
-          <b className="text-base text-gray-900">{row.title || "Fotografia"}</b>
-          <p className="text-xs text-gray-500">
-            {row.category} · Temporada {row.season || "—"} · Ral·li #{row.event_id || "—"}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   if (tab === "live") {
     const ev = relations.events.find((e) => e.id === Number(row.event_id));
     const dr = relations.drivers.find((d) => d.id === Number(row.driver_id));
@@ -3072,18 +3201,27 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
     );
   }
 
-  const isTeamApplication =
-    typeof row.subject === "string" &&
-    row.subject.toLowerCase().includes("escuderia");
+  const canonicalSubject = resolveContactSubject(row.subject);
+  const subjectBadgeClass: Record<string, string> = {
+    "Sol·licitud d'escuderia": "bg-yellow-400 text-red-900",
+    "Reserva vehicle": "bg-red-100 text-red-800",
+    "Assistència a particular": "bg-indigo-100 text-indigo-800",
+    "Junior Team promoció": "bg-emerald-100 text-emerald-800",
+    Altres: "bg-gray-200 text-gray-700",
+  };
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <b className="text-base text-gray-900">{row.name}</b>
-          {isTeamApplication && (
-            <span className="rounded bg-yellow-400 px-2 py-0.5 text-[10px] font-black uppercase text-red-800">
-              🏁 Sol·licitud d&apos;escuderia
+          {row.subject && (
+            <span
+              className={`rounded px-2 py-0.5 text-[10px] font-black uppercase ${
+                (canonicalSubject && subjectBadgeClass[canonicalSubject]) || "bg-gray-200 text-gray-700"
+              }`}
+            >
+              {row.subject}
             </span>
           )}
         </div>
@@ -3095,7 +3233,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
         </span>
       </div>
       <p className="text-xs text-gray-500 mt-0.5">
-        Assumpte: <b>{row.subject}</b> · {new Date(row.created_at).toLocaleDateString("ca-ES")}
+        Rebut el {new Date(row.created_at).toLocaleString("ca-ES", { dateStyle: "short", timeStyle: "short" })}
       </p>
       <p className="text-xs text-gray-600 mt-0.5 font-mono">
         ✉️ {row.email || "Sense correu"} {row.phone ? `· 📞 ${row.phone}` : ""}
@@ -3105,13 +3243,16 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           📍 {[row.postal_code, row.city, row.province].filter(Boolean).join(", ")}
         </p>
       )}
-      {(row.privacy_accepted !== undefined || row.marketing_opt_in !== undefined) && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase">
-          {row.privacy_accepted && (
-            <span className="rounded bg-green-100 px-2 py-0.5 text-green-800">
-              ✓ Privacitat RGPD
-            </span>
-          )}
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase">
+        {row.privacy_accepted && (
+          <span className="rounded bg-green-100 px-2 py-0.5 text-green-800">
+            ✓ Privacitat RGPD
+            {row.consent_timestamp
+              ? ` (${new Date(row.consent_timestamp).toLocaleDateString("ca-ES")})`
+              : ""}
+          </span>
+        )}
+        {row.marketing_opt_in !== undefined && (
           <span
             className={`rounded px-2 py-0.5 ${
               row.marketing_opt_in ? "bg-yellow-100 text-yellow-900" : "bg-gray-100 text-gray-500"
@@ -3119,13 +3260,29 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           >
             {row.marketing_opt_in ? "📧 Comercial autoritzat" : "Sense comercials"}
           </span>
-          {row.consent_source && (
-            <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600">
-              Origen: {row.consent_source}
-            </span>
-          )}
-        </div>
-      )}
+        )}
+        {row.brevo_synced_at ? (
+          <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+            ✓ Brevo sincronitzat
+          </span>
+        ) : row.brevo_sync_error ? (
+          <span
+            className="rounded bg-red-100 px-2 py-0.5 text-red-800"
+            title={String(row.brevo_sync_error)}
+          >
+            ⚠️ Error Brevo
+          </span>
+        ) : (
+          <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-500">
+            ⏳ Brevo pendent
+          </span>
+        )}
+        {row.consent_source && (
+          <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-600">
+            Origen: {row.consent_source}
+          </span>
+        )}
+      </div>
       <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap bg-gray-50 p-3 rounded-lg border">{row.message}</p>
     </div>
   );
@@ -3150,26 +3307,18 @@ function CmsEditor({
 
   if (tab === "contacts") return null;
 
-  const fields: Record<Exclude<Tab, "contacts" | "flota" | "events" | "bookings">, Array<[string, string, string]>> = {
+  const fields: Record<Exclude<Tab, "contacts" | "vehicles" | "events" | "bookings">, Array<[string, string, string]>> = {
     profile: [
-      ["name", "Nom de l'escuderia", "input"],
-      ["tagline", "Frase breu de presentació", "input"],
-      ["story", "Història de l'equip", "area"],
-      ["hero_image", "Imatge principal de portada", "image"],
-      ["logo_url", "Logotip de l'escuderia", "image"],
-      ["location", "Ubicació", "input"],
-      ["email", "Correu electrònic", "input"],
-      ["phone", "Telèfon de contacte", "input"],
-      ["instagram_url", "Instagram", "input"],
-      ["facebook_url", "Facebook", "input"],
+      ["instagram_url", "Instagram (enllaç principal del peu de pàgina)", "input"],
       ["youtube_url", "YouTube", "input"],
+      ["facebook_url", "Facebook", "input"],
       ["tiktok_url", "TikTok", "input"],
     ],
     drivers: [
-      ["name", "Nom del membre", "input"],
+      ["name", "Nom del pilot / membre", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
       ["number", "Dorsal", "input"],
-      ["role", "Funció (Propietari, Fundador, Director, Pilot, Copilot...)", "input"],
+      ["role", "Funció (Pilot, Copilot, Responsable Junior Racing Team...)", "input"],
       ["owned_car_ids", "Vehicles en propietat (pots marcar-ne més d'un)", "multi-cars"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],
@@ -3177,26 +3326,10 @@ function CmsEditor({
       ["social_url", "Enllaç al perfil social", "input"],
       ["bio", "Biografia", "area"],
     ],
-    news: [
-      ["title", "Títol de la notícia", "input"],
-      ["slug", "Adreça web curta (slug)", "input"],
-      ["category", "Categoria (Actualitat, Crònica, etc.)", "input"],
-      ["cover_image", "Imatge de portada", "image"],
-      ["excerpt", "Resum breu de la notícia", "area"],
-      ["content", "Contingut complet", "area"],
-    ],
-    sponsors: [
-      ["name", "Nom del patrocinador", "input"],
-      ["tier", "Categoria (Partner Principal, Col·laborador...)", "input"],
-      ["logo_url", "Logotip", "image"],
-      ["website_url", "Lloc web oficial", "input"],
-      ["description", "Descripció", "area"],
-      ["sort_order", "Ordre de visualització", "number"],
-    ],
     results: [
       ["season", "Temporada (Any)", "number"],
       ["event_id", "Rally / Cursa", "relation-event"],
-      ["car_id", "Vehicle de la flota", "relation-car"],
+      ["car_id", "Vehicle de competició", "relation-car"],
       ["driver_id", "Pilot", "relation-driver"],
       ["copilot_id", "Copilot (si aplica)", "relation-copilot"],
       ["category", "Categoria de participació", "input"],
@@ -3206,14 +3339,6 @@ function CmsEditor({
       ["time", "Temps total", "input"],
       ["gap", "Diferència respecte al líder", "input"],
       ["summary", "Resum o comentari del resultat", "area"],
-    ],
-    gallery: [
-      ["title", "Títol de la fotografia", "input"],
-      ["image_url", "Imatge", "image"],
-      ["caption", "Peu de foto", "area"],
-      ["category", "Categoria", "input"],
-      ["event_id", "Ral·li", "relation-event"],
-      ["season", "Temporada", "number"],
     ],
     live: [
       ["event_id", "Ral·li", "relation-event"],
@@ -3227,7 +3352,7 @@ function CmsEditor({
     ],
   };
 
-  const numeric = new Set(["season", "overall_position", "category_position", "sort_order", "position"]);
+  const numeric = new Set(["season", "overall_position", "category_position", "position"]);
   const selectedEvent =
     tab === "results" ? relations.events.find((e) => e.id === Number(form.event_id)) : undefined;
 
@@ -3258,7 +3383,7 @@ function CmsEditor({
         ["event_id", "driver_id", "copilot_id", "car_id"].forEach((k) => {
           if (k in payload) payload[k] = payload[k] === "" ? null : Number(payload[k]);
         });
-        if (["drivers", "news", "sponsors", "results", "gallery", "live"].includes(tab)) {
+        if (["drivers", "results", "live"].includes(tab)) {
           payload.published = form.published !== false;
         }
         if (tab === "live") {
@@ -3366,11 +3491,18 @@ function CmsEditor({
                     />
                   </label>
                   {uploadError && <span className="block text-xs font-bold text-red-600">{uploadError}</span>}
+                  {tab === "drivers" &&
+                    name === "photo_url" &&
+                    String(form.name || "").toLowerCase().includes("pau riera") && (
+                      <p className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                        🎯 Aquesta fotografia apareixerà automàticament a la targeta d&apos;en Pau Riera a /junior-racing-team.
+                      </p>
+                    )}
                 </div>
               ) : type === "multi-cars" ? (
                 <div className="space-y-2 rounded-lg border bg-gray-50 p-3">
                   {relations.cars.length === 0 ? (
-                    <p className="text-xs text-gray-500">Encara no hi ha vehicles registrats a la flota.</p>
+                    <p className="text-xs text-gray-500">Encara no hi ha vehicles registrats.</p>
                   ) : (
                     relations.cars.map((carOpt) => {
                       const currentIds: number[] = Array.isArray(form.owned_car_ids)
@@ -3438,11 +3570,6 @@ function CmsEditor({
                     onChange={(e) => setForm({ ...form, [name]: e.target.value })}
                     className="w-full rounded-lg border px-3 py-2 text-sm focus:border-red-600 focus:outline-none"
                   />
-                  {tab === "drivers" && name === "role" && (
-                    <p className="mt-1 text-[11px] font-medium text-gray-500">
-                      💡 {OWNER_ROLES_HINT}
-                    </p>
-                  )}
                 </>
               )}
             </div>
