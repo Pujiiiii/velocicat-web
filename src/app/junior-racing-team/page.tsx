@@ -191,8 +191,8 @@ export default async function JuniorRacingTeamPage() {
       {/* 3. FRANJA NEGRA: ELS NOSTRES SERVEIS FIDEL 1:1 A LA CAPTURA */}
       <section className="bg-[#141517] py-7 text-white sm:py-8">
         <div className="mx-auto grid max-w-7xl gap-7 px-4 sm:px-6 lg:grid-cols-[auto_1fr_1fr_1fr] lg:items-stretch lg:gap-0 lg:px-8">
-          {/* Títol esquerra (sempre 2 línies exactes: "ELS NOSTRES" / "SERVEIS") */}
-          <div className="flex flex-col justify-center lg:pr-8">
+          {/* Títol esquerra (alineat cap a dalt en 2 línies exactes: "ELS NOSTRES" / "SERVEIS") */}
+          <div className="flex flex-col justify-start lg:pr-8 lg:pt-1">
             <h2 className="font-display text-2xl font-black uppercase italic leading-[1.06] text-white sm:text-[1.75rem]">
               <span className="block whitespace-nowrap">Els nostres</span>
               <span className="block whitespace-nowrap">serveis</span>
