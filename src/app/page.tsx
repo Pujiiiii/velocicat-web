@@ -14,9 +14,9 @@ export default async function Home() {
             <p className="font-display text-sm font-extrabold uppercase italic tracking-[.28em] text-yellow-400 sm:text-base">
               VELOCICAT JUNIOR TEAM
             </p>
-            <h1 className="mt-3 font-display text-5xl font-black uppercase italic leading-[0.98] tracking-tight sm:text-6xl xl:text-7xl">
+            <h1 className="mt-3 font-display text-4xl font-black uppercase italic leading-[1.03] tracking-tight sm:text-5xl xl:text-[3.35rem]">
               <span className="block text-white">Vols convertir-te en pilot?</span>
-              <span className="mt-1 block text-red-600">Nosaltres t&apos;ho posem fàcil!</span>
+              <span className="mt-1 block text-[#e11d24]">Nosaltres t&apos;ho posem fàcil!</span>
             </h1>
 
             <div className="mt-8 flex flex-wrap gap-3.5 sm:gap-4">
