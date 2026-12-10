@@ -42,38 +42,38 @@ export default async function JuniorRacingTeamPage() {
 
   return (
     <PageShell>
-      {/* 1. BANNER SUPERIOR FIDEL A LA CAPTURA: FONS NEGRE ESQUERRA + FOCUS PANORÀMIC HD A LA DRETA */}
+      {/* 1. BANNER SUPERIOR: FONS NEGRE ESQUERRA + FOCUS PANORÀMIC HD ENGANXAT A LA VORA DRETA */}
       <section className="relative overflow-hidden bg-[#0a0a0c] text-white">
-        <div className="relative mx-auto flex min-h-[215px] max-w-[1440px] items-center overflow-hidden sm:min-h-[235px] lg:h-[255px] xl:h-[280px]">
-          {/* Imatge panoràmica HD (1024x321) ancorada a la dreta sense retallar sostre ni rodes */}
-          <div className="pointer-events-none absolute inset-y-0 right-0 h-full w-full md:w-auto md:aspect-[1024/321]">
-            <img
-              src="/images/focus-banner.jpg"
-              alt="Ford Focus VelociCAT Junior Racing Team"
-              className="h-full w-full object-cover object-[52%_center] md:object-center"
-            />
-            {/* Degradat suau només a la vora esquerra perquè el mur de pedra surti net darrere del text i el cotxe quedi 100% nítid */}
-            <div
-              className="absolute inset-0 hidden md:block"
-              style={{
-                background:
-                  "linear-gradient(90deg, #0a0a0c 0%, rgba(10,10,12,0.88) 10%, rgba(10,10,12,0.28) 22%, rgba(10,10,12,0) 34%)",
-              }}
-            />
-            <div
-              className="absolute inset-0 md:hidden"
-              style={{
-                background:
-                  "linear-gradient(90deg, rgba(10,10,12,0.88) 0%, rgba(10,10,12,0.56) 52%, rgba(10,10,12,0.16) 100%)",
-              }}
-            />
-          </div>
+        {/* Imatge panoràmica HD (1024x321) ancorada directament a la vora dreta de tota la pantalla (sense franja negra a la dreta en cap zoom) */}
+        <div className="pointer-events-none absolute inset-y-0 right-0 h-full w-full md:w-auto md:aspect-[1024/321]">
+          <img
+            src="/images/focus-banner.jpg"
+            alt="Ford Focus VelociCAT Junior Racing Team"
+            className="h-full w-full object-cover object-[52%_center] md:object-center"
+          />
+          {/* Transició suau entre el fons negre i el mur de pedra, desplaçant-se conjuntament amb la foto */}
+          <div
+            className="absolute inset-0 hidden md:block"
+            style={{
+              background:
+                "linear-gradient(90deg, #0a0a0c 0%, rgba(10,10,12,0.88) 10%, rgba(10,10,12,0.28) 22%, rgba(10,10,12,0) 34%)",
+            }}
+          />
+          <div
+            className="absolute inset-0 md:hidden"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(10,10,12,0.88) 0%, rgba(10,10,12,0.56) 52%, rgba(10,10,12,0.16) 100%)",
+            }}
+          />
+        </div>
 
-          <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto flex min-h-[215px] w-full max-w-7xl items-center px-4 py-8 sm:min-h-[235px] sm:px-6 lg:h-[245px] lg:px-8 xl:h-[265px] 2xl:h-[290px]">
+          <div>
             <p className="font-display text-xs font-black uppercase italic tracking-[.16em] text-[#fde012] sm:text-sm">
               Junior Racing Team
             </p>
-            <h1 className="mt-1 font-display text-2xl font-black uppercase italic leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.45rem] xl:text-[2.7rem]">
+            <h1 className="mt-1 font-display text-2xl font-black uppercase italic leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.25rem] xl:text-[2.45rem] 2xl:text-[2.65rem]">
               <span className="block text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
                 Vols convertir-te en pilot?
               </span>
@@ -190,13 +190,12 @@ export default async function JuniorRacingTeamPage() {
 
       {/* 3. FRANJA NEGRA: ELS NOSTRES SERVEIS FIDEL 1:1 A LA CAPTURA */}
       <section className="bg-[#141517] py-7 text-white sm:py-8">
-        <div className="mx-auto grid max-w-7xl gap-7 px-4 sm:px-6 lg:grid-cols-[0.68fr_1fr_1fr_1fr] lg:items-stretch lg:gap-0 lg:px-8">
-          {/* Títol esquerra (cursiva + barra vermella) */}
-          <div className="flex flex-col justify-center lg:pr-6">
-            <h2 className="font-display text-2xl font-black uppercase italic leading-[1.05] text-white sm:text-[1.8rem]">
-              Els nostres
-              <br />
-              serveis
+        <div className="mx-auto grid max-w-7xl gap-7 px-4 sm:px-6 lg:grid-cols-[auto_1fr_1fr_1fr] lg:items-stretch lg:gap-0 lg:px-8">
+          {/* Títol esquerra (sempre 2 línies exactes: "ELS NOSTRES" / "SERVEIS") */}
+          <div className="flex flex-col justify-center lg:pr-8">
+            <h2 className="font-display text-2xl font-black uppercase italic leading-[1.06] text-white sm:text-[1.75rem]">
+              <span className="block whitespace-nowrap">Els nostres</span>
+              <span className="block whitespace-nowrap">serveis</span>
             </h2>
             <div className="mt-2 h-[3px] w-14 bg-[#dc2626]" />
           </div>
@@ -245,7 +244,7 @@ export default async function JuniorRacingTeamPage() {
             <div>
               <div className="flex items-center gap-3">
                 <img
-                  src="/images/icons/icon-car-dark.png"
+                  src="/images/icons/icon-car.png"
                   alt=""
                   aria-hidden="true"
                   className="h-8 w-10 shrink-0 object-contain"
@@ -280,7 +279,7 @@ export default async function JuniorRacingTeamPage() {
             <div>
               <div className="flex items-center gap-3">
                 <img
-                  src="/images/icons/icon-wrenches.png"
+                  src="/images/icons/icon-tools.png"
                   alt=""
                   aria-hidden="true"
                   className="h-8 w-9 shrink-0 object-contain"
@@ -375,17 +374,12 @@ export default async function JuniorRacingTeamPage() {
 
             <div className="relative">
               <div className="flex items-center gap-3">
-                <svg
-                  className="h-8 w-8 shrink-0 text-white"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
+                <img
+                  src="/images/icons/icon-envelope.png"
+                  alt=""
                   aria-hidden="true"
-                >
-                  <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
-                  <path d="m3.5 6 8.5 6.5L20.5 6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                  className="h-7 w-9 shrink-0 object-contain"
+                />
                 <h2 className="font-display text-2xl font-black uppercase italic leading-none sm:text-[1.7rem]">
                   Com podem ajudar-te?
                 </h2>
@@ -399,9 +393,12 @@ export default async function JuniorRacingTeamPage() {
                 href="/contacte"
                 className="mt-5 inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-[#fde012] px-6 py-3 font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide text-gray-950 shadow-md transition hover:bg-yellow-300"
               >
-                <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
-                </svg>
+                <img
+                  src="/images/icons/icon-send.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 object-contain"
+                />
                 <span>Contacta amb nosaltres</span>
                 <span aria-hidden="true">&rarr;</span>
               </Link>
