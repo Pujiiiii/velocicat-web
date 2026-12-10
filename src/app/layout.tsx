@@ -25,11 +25,11 @@ export const metadata: Metadata = {
     template: "%s | VelociCAT Junior Team",
   },
   description:
-    "VelociCAT Junior Team: escuderia de ral·li, programa Junior Racing Team, pilots, calendari, assistència tècnica i cessió de vehicles de competició.",
+    "VelociCAT Junior Team: escuderia de ral·li, programa Junior Team, pilots, calendari, assistència tècnica i cessió de vehicles de competició.",
   keywords: [
     "VelociCAT",
     "VelociCAT Junior Team",
-    "Junior Racing Team",
+    "Junior Team",
     "rally Catalunya",
     "escuderia rally",
     "cessió vehicles rally",

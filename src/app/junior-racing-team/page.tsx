@@ -6,12 +6,12 @@ import { supabase } from "../../utils/supabase";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Junior Racing Team | VelociCAT Junior Team",
+  title: "Junior Team | VelociCAT Junior Team",
   description:
-    "El Junior Racing Team de VelociCAT és el programa de formació, desenvolupament, cessió del Ford Focus de competició i assistència tècnica per a nous pilots.",
+    "El Junior Team de VelociCAT és el programa de formació, desenvolupament, cessió del Ford Focus de competició i assistència tècnica per a nous pilots.",
   alternates: { canonical: "/junior-racing-team" },
   openGraph: {
-    title: "Junior Racing Team | Vols convertir-te en pilot?",
+    title: "Junior Team | Vols convertir-te en pilot?",
     description:
       "Formació de nous pilots, cessió del Ford Focus amb assistència inclosa i suport tècnic integral en competició.",
   },
@@ -48,7 +48,7 @@ export default async function JuniorRacingTeamPage() {
         <div className="pointer-events-none absolute inset-y-0 right-0 h-full w-full md:w-auto md:aspect-[1024/321]">
           <img
             src="/images/focus-banner.jpg"
-            alt="Ford Focus VelociCAT Junior Racing Team"
+            alt="Ford Focus VelociCAT Junior Team"
             className="h-full w-full object-cover object-[52%_center] md:object-center"
           />
           {/* Transició suau entre el fons negre i el mur de pedra, desplaçant-se conjuntament amb la foto */}
@@ -70,10 +70,12 @@ export default async function JuniorRacingTeamPage() {
 
         <div className="relative z-10 mx-auto flex min-h-[215px] w-full max-w-7xl items-center px-4 py-8 sm:min-h-[235px] sm:px-6 lg:h-[245px] lg:px-8 xl:h-[265px] 2xl:h-[290px]">
           <div>
-            <p className="font-display text-xs font-black uppercase italic tracking-[.16em] text-[#fde012] sm:text-sm">
-              Junior Racing Team
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-black uppercase italic leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.25rem] xl:text-[2.45rem] 2xl:text-[2.65rem]">
+            <img
+              src="/images/junior-team-logo.png"
+              alt="Junior Team"
+              className="mb-2 h-8 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-10"
+            />
+            <h1 className="font-display text-2xl font-black uppercase italic leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.25rem] xl:text-[2.45rem] 2xl:text-[2.65rem]">
               <span className="block text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
                 Vols convertir-te en pilot?
               </span>
@@ -95,7 +97,7 @@ export default async function JuniorRacingTeamPage() {
             </h2>
             <div className="mt-1.5 h-[3px] w-14 bg-[#dc2626]" />
             <p className="mt-4 text-[15px] leading-relaxed text-gray-800">
-              El Junior Racing Team de <strong className="font-bold text-gray-950">VelociCat</strong> és el nostre programa de formació, desenvolupament i suport per a nous pilots que volen iniciar-se i créixer en el món del ral·li, amb l&apos;acompanyament d&apos;un <strong className="font-bold text-gray-950">equip professional i tota l&apos;experiència de</strong> l&apos;escuderia en competició.
+              El Junior Team de <strong className="font-bold text-gray-950">VelociCat</strong> és el nostre programa de formació, desenvolupament i suport per a nous pilots que volen iniciar-se i créixer en el món del ral·li, amb l&apos;acompanyament d&apos;un <strong className="font-bold text-gray-950">equip professional i tota l&apos;experiència de</strong> l&apos;escuderia en competició.
             </p>
           </div>
 
@@ -106,7 +108,7 @@ export default async function JuniorRacingTeamPage() {
                 {pauPhoto ? (
                   <img
                     src={pauPhoto}
-                    alt="Pau Riera - Responsable del Junior Racing Team"
+                    alt="Pau Riera - Responsable del Junior Team"
                     className="h-full w-full object-cover object-top"
                   />
                 ) : (
@@ -134,7 +136,7 @@ export default async function JuniorRacingTeamPage() {
                 </div>
                 <div className="flex items-center justify-between gap-3 bg-gray-950 px-4 py-2 text-white">
                   <p className="text-xs font-medium text-gray-200">
-                    Responsable del Junior Racing Team
+                    Responsable del Junior Team
                   </p>
                   <CheckeredCornerIcon className="h-3.5 w-6 shrink-0 opacity-90" />
                 </div>
@@ -200,7 +202,7 @@ export default async function JuniorRacingTeamPage() {
             <div className="mt-2 h-[3px] w-14 bg-[#dc2626]" />
           </div>
 
-          {/* Servei 1: JUNIOR RACING PROMOCIÓ (títol recte, NO cursiva) */}
+          {/* Servei 1: JUNIOR TEAM PROMOCIÓ (títol recte, NO cursiva) */}
           <div className="relative flex flex-col justify-between border-t border-white/10 pt-5 lg:border-t-0 lg:px-7 lg:pt-0">
             <span
               aria-hidden="true"
@@ -215,7 +217,7 @@ export default async function JuniorRacingTeamPage() {
                   className="h-9 w-9 shrink-0 object-contain"
                 />
                 <h3 className="font-display text-base font-extrabold uppercase leading-tight text-white sm:text-[1.08rem]">
-                  Junior Racing
+                  Junior Team
                   <br />
                   Promoció
                 </h3>
@@ -318,7 +320,7 @@ export default async function JuniorRacingTeamPage() {
             />
             <img
               src="/images/focus-cutout.jpg"
-              alt="Ford Focus de competició VelociCAT Junior Racing Team"
+              alt="Ford Focus de competició VelociCAT Junior Team"
               loading="lazy"
               decoding="async"
               className="w-full max-w-[440px] object-contain"

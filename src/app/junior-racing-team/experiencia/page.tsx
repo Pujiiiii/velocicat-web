@@ -3,9 +3,9 @@ import Link from "next/link";
 import PageShell from "../../../components/PageShell";
 
 export const metadata: Metadata = {
-  title: "Experiència Junior Racing Promoció | VelociCAT Junior Team",
+  title: "Experiència Junior Team Promoció | VelociCAT Junior Team",
   description:
-    "Descobreix en què consisteix l'experiència d'iniciació a la competició del programa Junior Racing Promoció de VelociCAT Junior Team.",
+    "Descobreix en què consisteix l'experiència d'iniciació a la competició del programa Junior Team Promoció de VelociCAT Junior Team.",
   robots: { index: false, follow: true },
 };
 
@@ -20,17 +20,24 @@ export default function ExperienciaJuniorPage() {
             href="/junior-racing-team"
             className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-black uppercase text-yellow-400 transition hover:border-yellow-400 hover:bg-white/10"
           >
-            &larr; Tornar a Junior Racing Team
+            &larr; Tornar a Junior Team
           </Link>
 
-          <p className="mt-8 text-xs font-black uppercase italic tracking-[.25em] text-yellow-400 sm:text-sm">
-            Junior Racing Promoció · Iniciació a la competició
-          </p>
-          <h1 className="mt-2 text-4xl font-black uppercase italic leading-tight sm:text-6xl">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <img
+              src="/images/junior-team-logo.png"
+              alt="Junior Team"
+              className="h-8 w-auto object-contain sm:h-9"
+            />
+            <p className="text-xs font-black uppercase italic tracking-[.22em] text-yellow-400 sm:text-sm">
+              Promoció · Iniciació a la competició
+            </p>
+          </div>
+          <h1 className="mt-3 text-4xl font-black uppercase italic leading-tight sm:text-6xl">
             Viu l&apos;experiència dels teus primers passos al <span className="text-red-600">ral·li</span>
           </h1>
           <p className="mt-5 max-w-3xl text-base leading-relaxed text-gray-300 sm:text-lg">
-            El programa <strong className="text-white">Junior Racing Promoció</strong> està pensat per a pilots que volen debutar o guanyar experiència real en competició oficial amb seguretat, estructura i el suport directe de l&apos;equip VelociCAT Junior Team.
+            El programa <strong className="text-white">Junior Team Promoció</strong> està pensat per a pilots que volen debutar o guanyar experiència real en competició oficial amb seguretat, estructura i el suport directe de l&apos;equip VelociCAT Junior Team.
           </p>
         </div>
       </section>
@@ -64,7 +71,7 @@ export default function ExperienciaJuniorPage() {
             {
               step: "03",
               title: "Assistència tècnica i mecànica inclosa",
-              desc: "L'equip de mecànics i el responsable del Junior Racing Team (Pau Riera) t'acompanyen al parc d'assistència durant tota la jornada per cuidar el cotxe i resoldre qualsevol imprevist.",
+              desc: "L'equip de mecànics i el responsable del Junior Team (Pau Riera) t'acompanyen al parc d'assistència durant tota la jornada per cuidar el cotxe i resoldre qualsevol imprevist.",
             },
             {
               step: "04",

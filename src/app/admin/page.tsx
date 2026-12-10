@@ -55,7 +55,7 @@ const tabMeta: Record<Tab, { label: string; icon: string; subtitle: string }> = 
   drivers: {
     label: "Pilots",
     icon: "👥",
-    subtitle: "Perfils públics, fotografia d'en Pau Riera (Junior Racing Team) i cotxes en propietat",
+    subtitle: "Perfils públics, fotografia d'en Pau Riera (Junior Team) i cotxes en propietat",
   },
   results: {
     label: "Palmarès",
@@ -3078,7 +3078,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             </span>
             {isPauRiera && (
               <span className="inline-block rounded bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase text-white">
-                🎯 Foto Junior Racing Team
+                🎯 Foto Junior Team
               </span>
             )}
           </div>
@@ -3318,7 +3318,7 @@ function CmsEditor({
       ["name", "Nom del pilot / membre", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
       ["number", "Dorsal", "input"],
-      ["role", "Funció (Pilot, Copilot, Responsable Junior Racing Team...)", "input"],
+      ["role", "Funció (Pilot, Copilot, Responsable Junior Team...)", "input"],
       ["owned_car_ids", "Vehicles en propietat (pots marcar-ne més d'un)", "multi-cars"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],

@@ -39,7 +39,7 @@ export default async function FordFocusTechSheetPage() {
             href="/junior-racing-team"
             className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-black uppercase text-yellow-400 transition hover:border-yellow-400 hover:bg-white/10"
           >
-            &larr; Tornar a Junior Racing Team
+            &larr; Tornar a Junior Team
           </Link>
 
           <div className="mt-6 flex flex-wrap items-center gap-2">

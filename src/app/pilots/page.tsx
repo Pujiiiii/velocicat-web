@@ -53,7 +53,7 @@ export default async function Page() {
             href="/junior-racing-team"
             className="rounded-xl bg-yellow-400 px-4 py-2.5 text-xs font-black uppercase text-red-700 shadow-sm transition hover:bg-yellow-300"
           >
-            Junior Racing Team &rarr;
+            Junior Team &rarr;
           </Link>
         </div>
 

@@ -12,7 +12,7 @@ export default function SiteHeader() {
   const links = [
     { label: "Inici", href: "/" },
     { label: "Pilots", href: "/pilots" },
-    { label: "Junior Racing Team", href: "/junior-racing-team" },
+    { label: "Junior Team", href: "/junior-racing-team" },
     { label: "Calendari", href: "/rallys" },
     { label: "Rally LIVE", href: "/live" },
     { label: "Contacte", href: "/contacte" },
@@ -28,30 +28,21 @@ export default function SiteHeader() {
       <LiveBanner />
       <header className="sticky top-0 z-40 border-b-4 border-yellow-400 bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:px-8">
-          {/* Logo VelociCAT Junior Team (esquerra) */}
+          {/* Logo VelociCAT + Junior Team (esquerra) */}
           <Link
             href="/"
-            className="group flex w-fit shrink-0 flex-col leading-none transition hover:scale-[1.02] lg:justify-self-start"
+            className="group flex w-fit shrink-0 items-center gap-2.5 leading-none transition hover:scale-[1.02] lg:justify-self-start"
             aria-label="VelociCAT Junior Team - Inici"
           >
-            <span className="font-display text-3xl font-black italic tracking-tight text-red-600 sm:text-[2rem]">
+            <span className="font-display text-2xl font-black italic tracking-tight text-red-600 sm:text-[1.85rem]">
               VELOCI<span className="text-yellow-400">CAT</span>
             </span>
-            <span className="mt-0.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase italic tracking-[.22em] text-gray-900">
-              <svg className="h-2.5 w-3.5 shrink-0" viewBox="0 0 16 10" aria-hidden="true">
-                <rect x="0" y="0" width="4" height="5" fill="#111827" />
-                <rect x="4" y="5" width="4" height="5" fill="#111827" />
-                <rect x="8" y="0" width="4" height="5" fill="#111827" />
-                <rect x="12" y="5" width="4" height="5" fill="#111827" />
-              </svg>
-              <span>Junior Team</span>
-              <svg className="h-2.5 w-3.5 shrink-0" viewBox="0 0 16 10" aria-hidden="true">
-                <rect x="0" y="0" width="4" height="5" fill="#eab308" />
-                <rect x="4" y="5" width="4" height="5" fill="#eab308" />
-                <rect x="8" y="0" width="4" height="5" fill="#eab308" />
-                <rect x="12" y="5" width="4" height="5" fill="#eab308" />
-              </svg>
-            </span>
+            <span className="h-6 w-[2px] bg-gray-200" aria-hidden="true" />
+            <img
+              src="/images/junior-team-logo.png"
+              alt="Junior Team"
+              className="h-6 w-auto object-contain sm:h-7"
+            />
           </Link>
 
           {/* Navegació escriptori perfectament centrada al mig */}

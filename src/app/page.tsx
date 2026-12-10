@@ -11,9 +11,16 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_35%,rgba(220,38,38,.42),transparent_48%)]" />
         <div className="relative mx-auto grid w-full max-w-7xl gap-10 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:py-14 lg:px-8">
           <div>
-            <p className="font-display text-sm font-extrabold uppercase italic tracking-[.28em] text-yellow-400 sm:text-base">
-              VELOCICAT JUNIOR TEAM
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="font-display text-sm font-extrabold uppercase italic tracking-[.28em] text-yellow-400 sm:text-base">
+                VELOCICAT
+              </p>
+              <img
+                src="/images/junior-team-logo.png"
+                alt="Junior Team"
+                className="h-8 w-auto object-contain sm:h-9"
+              />
+            </div>
             <h1 className="mt-3 font-display text-4xl font-black uppercase italic leading-[1.03] tracking-tight sm:text-5xl xl:text-[3.35rem]">
               <span className="block text-white">Vols convertir-te en pilot?</span>
               <span className="mt-1 block text-[#e11d24]">Nosaltres t&apos;ho posem fàcil!</span>

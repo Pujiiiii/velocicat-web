@@ -1,6 +1,6 @@
 # VelociCAT Junior Team
 
-Aplicació web oficial de **VelociCAT Junior Team**, escuderia catalana de ral·lis i programa de formació, promoció i suport a pilots (*Junior Racing Team*).
+Aplicació web oficial de **VelociCAT Junior Team**, escuderia catalana de ral·lis i programa de formació, promoció i suport a pilots (*Junior Team*).
 
 Construïda amb **Next.js 16 (App Router + Turbopack)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Supabase** i integració amb **Brevo CRM** i **Vercel**.
 
@@ -9,8 +9,8 @@ Construïda amb **Next.js 16 (App Router + Turbopack)**, **React 19**, **TypeScr
 ## Funcionalitats principals
 
 - **Portada (`/`):** presentació de l'escuderia, accés ràpid per competir sota el nom de VelociCAT i bloc informatiu de l'escuderia.
-- **Junior Racing Team (`/junior-racing-team`):**
-  - Programa formatiu *Junior Racing Promoció* ([`/junior-racing-team/experiencia`](src/app/junior-racing-team/experiencia/page.tsx)).
+- **Junior Team (`/junior-racing-team`):**
+  - Programa formatiu *Junior Team Promoció* ([`/junior-racing-team/experiencia`](src/app/junior-racing-team/experiencia/page.tsx)).
   - Fitxa tècnica i condicions de **cessió del Ford Focus de competició** sempre amb assistència inclosa ([`/junior-racing-team/ford-focus`](src/app/junior-racing-team/ford-focus/page.tsx)).
   - Assistència tècnica i mecànica per a vehicles particulars en competició.
 - **Pilots (`/pilots` i `/pilots/[slug]`):** directori responsiu (2 pilots per fila en mòbil) i fitxa individual amb *Palmarès i cotxes* (suport per a múltiples vehicles en propietat i insígnies de corona de llaurer d'or, plata i bronze per als podis).
