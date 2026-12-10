@@ -12,8 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/junior-racing-team/ford-focus" },
 };
 
-const FALLBACK_FOCUS_PHOTO =
-  "https://pqmfjwmpcqtjpdrbeqjl.supabase.co/storage/v1/object/public/cms-images/admin/c6ab113f-2d82-4b6c-8b49-5a373b8e3ef6.jpg";
+const FALLBACK_FOCUS_PHOTO = "/images/focus-banner.jpg";
 
 export default async function FordFocusTechSheetPage() {
   const { data: focusCar } = await supabase

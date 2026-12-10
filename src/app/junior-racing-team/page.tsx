@@ -102,7 +102,7 @@ export default async function JuniorRacingTeamPage() {
           <img
             src="/images/focus-banner.jpg"
             alt="Ford Focus VelociCAT Junior Racing Team"
-            className="h-full w-full object-cover object-center sm:object-[65%_center]"
+            className="h-full w-full object-cover object-[60%_56%]"
           />
           {/* Difuminat suau NOMÉS a la vora esquerra per fusionar amb el fons negre */}
           <div
@@ -340,11 +340,11 @@ export default async function JuniorRacingTeamPage() {
               className="absolute left-1 inset-y-2 w-[3.5px] -skew-x-[18deg] bg-red-600"
             />
             <img
-              src="/images/focus-cutout.png"
+              src="/images/focus-cutout.jpg"
               alt="Ford Focus de competició VelociCAT Junior Racing Team"
               loading="lazy"
               decoding="async"
-              className="w-full max-w-[360px] object-contain"
+              className="w-full max-w-[380px] object-contain"
             />
           </div>
 
