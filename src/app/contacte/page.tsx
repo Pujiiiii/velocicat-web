@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import PageShell from "../../components/PageShell";
-import ContactForm, { CONTACT_SUBJECTS, ContactSubject } from "../../components/ContactForm";
+import ContactForm, { ContactFormFields } from "../../components/ContactForm";
 
 export const metadata: Metadata = {
   title: "Contacte | VelociCAT Junior Team",
@@ -9,28 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contacte" },
 };
 
-function normalizeSubjectKey(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-function resolveInitialSubject(raw?: string): ContactSubject | undefined {
-  if (!raw) return undefined;
-  const normalized = normalizeSubjectKey(raw);
-  return CONTACT_SUBJECTS.find((opt) => normalizeSubjectKey(opt) === normalized);
-}
-
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ motiu?: string }>;
-}) {
-  const params = await searchParams;
-  const initialSubject = resolveInitialSubject(params?.motiu);
-
+export default function Page() {
   return (
     <PageShell>
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:py-16 md:grid-cols-2 md:gap-12">
@@ -44,7 +24,9 @@ export default async function Page({
           </p>
         </section>
 
-        <ContactForm initialSubject={initialSubject} />
+        <Suspense fallback={<ContactFormFields />}>
+          <ContactForm />
+        </Suspense>
       </div>
     </PageShell>
   );

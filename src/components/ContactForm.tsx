@@ -1,19 +1,18 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import ConsentCheckboxes from "./ConsentCheckboxes";
+import {
+  CONTACT_SUBJECTS,
+  ContactSubject,
+  resolveContactSubject,
+} from "../utils/contactSubjects";
 
-export const CONTACT_SUBJECTS = [
-  "Sol·licitud d'escuderia",
-  "Reserva vehicle",
-  "Assistència a particular",
-  "Junior Team promoció",
-  "Altres",
-] as const;
+export { CONTACT_SUBJECTS };
+export type { ContactSubject };
 
-export type ContactSubject = (typeof CONTACT_SUBJECTS)[number];
-
-export default function ContactForm({ initialSubject }: { initialSubject?: ContactSubject }) {
+export function ContactFormFields({ initialSubject }: { initialSubject?: ContactSubject }) {
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [subject, setSubject] = useState<string>(initialSubject || CONTACT_SUBJECTS[0]);
@@ -247,4 +246,10 @@ export default function ContactForm({ initialSubject }: { initialSubject?: Conta
       </button>
     </form>
   );
+}
+
+export default function ContactForm({ initialSubject }: { initialSubject?: ContactSubject }) {
+  const searchParams = useSearchParams();
+  const resolvedSubject = resolveContactSubject(searchParams.get("motiu")) || initialSubject;
+  return <ContactFormFields key={resolvedSubject || "default"} initialSubject={resolvedSubject} />;
 }
