@@ -27,17 +27,17 @@ export default function SiteHeader() {
     <>
       <LiveBanner />
       <header className="sticky top-0 z-40 border-b-4 border-yellow-400 bg-white/95 shadow-sm backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-          {/* Logo VelociCAT Junior Team */}
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:px-8">
+          {/* Logo VelociCAT Junior Team (esquerra) */}
           <Link
             href="/"
-            className="group flex shrink-0 flex-col leading-none transition hover:scale-[1.02]"
+            className="group flex w-fit shrink-0 flex-col leading-none transition hover:scale-[1.02] lg:justify-self-start"
             aria-label="VelociCAT Junior Team - Inici"
           >
-            <span className="text-3xl font-black italic tracking-tighter text-red-600">
+            <span className="font-display text-3xl font-black italic tracking-tight text-red-600 sm:text-[2rem]">
               VELOCI<span className="text-yellow-400">CAT</span>
             </span>
-            <span className="mt-0.5 flex items-center gap-1.5 text-[10px] font-black uppercase italic tracking-[.22em] text-gray-900">
+            <span className="mt-0.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase italic tracking-[.22em] text-gray-900">
               <svg className="h-2.5 w-3.5 shrink-0" viewBox="0 0 16 10" aria-hidden="true">
                 <rect x="0" y="0" width="4" height="5" fill="#111827" />
                 <rect x="4" y="5" width="4" height="5" fill="#111827" />
@@ -54,8 +54,11 @@ export default function SiteHeader() {
             </span>
           </Link>
 
-          {/* Navegació escriptori */}
-          <nav className="hidden items-center gap-6 lg:flex xl:gap-8" aria-label="Navegació principal">
+          {/* Navegació escriptori perfectament centrada al mig */}
+          <nav
+            className="hidden items-center justify-center gap-5 lg:flex lg:justify-self-center xl:gap-8"
+            aria-label="Navegació principal"
+          >
             {links.map(({ label, href }) => {
               const active = isLinkActive(href);
               const isLive = href === "/live";
@@ -64,12 +67,12 @@ export default function SiteHeader() {
                 <Link
                   key={href}
                   href={href}
-                  className={`relative whitespace-nowrap py-1.5 text-xs xl:text-sm font-black uppercase tracking-wide transition ${
+                  className={`relative whitespace-nowrap py-1.5 text-sm font-extrabold uppercase tracking-wide transition ${
                     isLive
                       ? "inline-flex items-center gap-1.5 text-red-600"
                       : active
                       ? "text-gray-950"
-                      : "text-gray-700 hover:text-red-600"
+                      : "text-gray-800 hover:text-red-600"
                   }`}
                 >
                   {isLive && <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />}
@@ -84,6 +87,9 @@ export default function SiteHeader() {
               );
             })}
           </nav>
+
+          {/* Espaiador dret per centrar exactament el menú en escriptori */}
+          <div className="hidden lg:block" aria-hidden="true" />
 
           {/* Botó mòbil */}
           <button
@@ -113,7 +119,7 @@ export default function SiteHeader() {
                   key={href}
                   href={href}
                   onClick={() => setOpen(false)}
-                  className={`flex items-center justify-between border-b border-gray-100 py-3 text-sm font-black uppercase ${
+                  className={`flex items-center justify-between border-b border-gray-100 py-3 text-sm font-extrabold uppercase ${
                     active ? "text-red-600" : isLive ? "text-red-600" : "text-gray-800"
                   }`}
                 >
