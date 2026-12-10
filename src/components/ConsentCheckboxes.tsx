@@ -62,7 +62,7 @@ export default function ConsentCheckboxes({
           className={checkboxClass}
         />
         <span>
-          Autoritzo VelociCAT a enviar-me comunicacions comercials, novetats, llançaments de nous vehicles i promocions de curses{" "}
+          Autoritzo VelociCAT a enviar-me comunicacions comercials, novetats, llançaments de nous vehicles i promocions de curses per correu electrònic{" "}
           <span className={isDark ? "text-gray-400" : "text-gray-500"}>(opcional)</span>.
         </span>
       </label>

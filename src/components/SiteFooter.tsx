@@ -12,108 +12,76 @@ interface ProfileData {
 }
 
 export default function SiteFooter({ profile }: { profile?: ProfileData | null }) {
+  const instagramUrl = profile?.instagram_url || "https://www.instagram.com/veloci.cat/";
+
   return (
-    <footer className="bg-gray-950 text-white border-t border-gray-900">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3 lg:px-8">
-        {/* Columna 1: Marca & Lema */}
-        <div>
-          <Link href="/" className="inline-block text-3xl font-black italic tracking-tighter text-red-500 hover:scale-105 transition-transform">
-            VELOCI<span className="text-yellow-400">CAT</span>
+    <footer className="border-t-4 border-yellow-400 bg-gray-950 text-white">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs sm:px-6 md:flex-row lg:px-8">
+        {/* Esquerra: copyright i enllaços legals */}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-gray-300 md:justify-start">
+          <span className="font-bold text-white">
+            © {new Date().getFullYear()} VelociCat Junior Team
+          </span>
+          <span className="text-gray-600" aria-hidden="true">|</span>
+          <Link href="/avis-legal" className="hover:text-yellow-400 transition">
+            Avís legal
           </Link>
-          <p className="mt-4 max-w-sm text-sm text-gray-400 leading-relaxed font-medium">
-            {profile?.tagline || "Escuderia de ral·li i vehicles de competició. Competició, preparació i passió pel crono."}
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold uppercase text-gray-500">
-            <span className="rounded bg-gray-900 px-2.5 py-1">FIA Regulations</span>
-            <span className="rounded bg-gray-900 px-2.5 py-1">Catalunya</span>
-            <span className="rounded bg-gray-900 px-2.5 py-1">Racing Team</span>
-          </div>
+          <span className="text-gray-600" aria-hidden="true">|</span>
+          <Link href="/privacitat" className="hover:text-yellow-400 transition">
+            Política de protecció de dades
+          </Link>
+          <span className="text-gray-600" aria-hidden="true">|</span>
+          <Link href="/cookies" className="hover:text-yellow-400 transition">
+            Política de cookies
+          </Link>
         </div>
 
-        {/* Columna 2: Navegació Completa */}
-        <div>
-          <h3 className="font-black uppercase tracking-wider text-yellow-400 text-sm">Explora</h3>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-sm text-gray-300 font-medium">
-            <Link href="/escuderia" className="hover:text-yellow-400 transition">L&apos;escuderia</Link>
-            <Link href="/uneix-te" className="font-bold text-yellow-400 hover:text-yellow-300 transition">Corre amb nosaltres</Link>
-            <Link href="/flota" className="hover:text-yellow-400 transition">La Flota</Link>
-            <Link href="/rallys" className="hover:text-yellow-400 transition">Calendari</Link>
-            <Link href="/live" className="inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 transition font-bold">
-              <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-              Rally LIVE
-            </Link>
-            <Link href="/resultats" className="hover:text-yellow-400 transition">Resultats</Link>
-            <Link href="/noticies" className="hover:text-yellow-400 transition">Actualitat</Link>
-            <Link href="/galeria" className="hover:text-yellow-400 transition">Galeria</Link>
-            <Link href="/pilots" className="hover:text-yellow-400 transition">Pilots</Link>
-            <Link href="/patrocinadors" className="hover:text-yellow-400 transition">Patrocinadors</Link>
-            <Link href="/contacte" className="hover:text-yellow-400 transition">Contacte</Link>
-          </div>
-        </div>
-
-        {/* Columna 3: Contacte & Xarxes */}
-        <div>
-          <h3 className="font-black uppercase tracking-wider text-yellow-400 text-sm">Contacte & Seu</h3>
-          <div className="mt-4 space-y-2 text-sm text-gray-300 font-medium">
-            {profile?.location && (
-              <p className="flex items-center gap-2">
-                <span>📍</span> {profile.location}
-              </p>
-            )}
-            {profile?.email && (
-              <p className="flex items-center gap-2">
-                <span>✉️</span>{" "}
-                <a href={`mailto:${profile.email}`} className="hover:text-yellow-400 transition">
-                  {profile.email}
-                </a>
-              </p>
-            )}
-            {profile?.phone && (
-              <p className="flex items-center gap-2">
-                <span>📞</span>{" "}
-                <a href={`tel:${profile.phone}`} className="hover:text-yellow-400 transition font-mono">
-                  {profile.phone}
-                </a>
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-3 pt-3 text-xs font-black uppercase text-gray-400">
-              {profile?.instagram_url && (
-                <a href={profile.instagram_url} target="_blank" rel="noreferrer" className="hover:text-yellow-400 transition">
-                  Instagram ↗
-                </a>
-              )}
-              {profile?.youtube_url && (
-                <a href={profile.youtube_url} target="_blank" rel="noreferrer" className="hover:text-yellow-400 transition">
-                  YouTube ↗
-                </a>
-              )}
-              {profile?.facebook_url && (
-                <a href={profile.facebook_url} target="_blank" rel="noreferrer" className="hover:text-yellow-400 transition">
-                  Facebook ↗
-                </a>
-              )}
-              {profile?.tiktok_url && (
-                <a href={profile.tiktok_url} target="_blank" rel="noreferrer" className="hover:text-yellow-400 transition">
-                  TikTok ↗
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="border-t border-white/10 px-4 py-5 text-xs text-gray-500 font-medium">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} VelociCAT Racing Team. Tots els drets reservats.</p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link href="/privacitat" className="hover:text-yellow-400 transition">
-              Política de privacitat
-            </Link>
-            <Link href="/avis-legal" className="hover:text-yellow-400 transition">
-              Avís legal
-            </Link>
-          </div>
+        {/* Dreta: xarxes socials */}
+        <div className="flex flex-wrap items-center gap-4 border-t border-white/10 pt-3 md:border-t-0 md:border-l md:pl-5 md:pt-0">
+          <a
+            href={instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 font-black uppercase tracking-wider text-white transition hover:text-yellow-400"
+          >
+            <span className="text-gray-400 font-bold">Segueix-nos a</span>
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="5" />
+              <circle cx="12" cy="12" r="4.2" />
+              <circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+            <span>Instagram</span>
+          </a>
+          {profile?.youtube_url && (
+            <a
+              href={profile.youtube_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-black uppercase tracking-wider text-gray-300 transition hover:text-yellow-400"
+            >
+              YouTube
+            </a>
+          )}
+          {profile?.facebook_url && (
+            <a
+              href={profile.facebook_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-black uppercase tracking-wider text-gray-300 transition hover:text-yellow-400"
+            >
+              Facebook
+            </a>
+          )}
+          {profile?.tiktok_url && (
+            <a
+              href={profile.tiktok_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-black uppercase tracking-wider text-gray-300 transition hover:text-yellow-400"
+            >
+              TikTok
+            </a>
+          )}
         </div>
       </div>
     </footer>

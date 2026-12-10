@@ -88,22 +88,22 @@ function buildWelcomeEmailHtml(lead: BrevoLeadPayload): { subject: string; htmlC
   const safeName = escapeHtml(lead.firstName);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://velocicat.cat").replace(/\/$/, "");
 
-  let emailSubject = "Gràcies per contactar amb VelociCAT Racing Team";
+  let emailSubject = "Gràcies per contactar amb VelociCAT Junior Team";
   let headline = `Hola ${safeName}, hem rebut el teu missatge!`;
   let intro =
-    "Moltes gràcies pel teu interès en <strong>VelociCAT Racing Team</strong>. El nostre equip ja ha rebut la teva consulta i ens posarem en contacte amb tu molt aviat.";
+    "Moltes gràcies pel teu interès en <strong>VelociCAT Junior Team</strong>. El nostre equip ja ha rebut la teva consulta i ens posarem en contacte amb tu molt aviat.";
 
   if (lead.consentSource === "formulari_escuderia") {
     emailSubject = "Hem rebut la teva sol·licitud per córrer amb VelociCAT";
     headline = `Hola ${safeName}, gràcies per voler córrer amb VelociCAT!`;
     intro =
-      "Hem rebut correctament la teva sol·licitud per formar part de l'escuderia <strong>VelociCAT</strong>. La direcció de l'equip revisarà el teu perfil i es posarà en contacte amb tu en breu per parlar dels detalls i del calendari.";
+      "Hem rebut correctament la teva sol·licitud per formar part de l'escuderia <strong>VelociCAT</strong>. L'equip revisarà la teva petició i es posarà en contacte amb tu en breu per parlar dels detalls i del calendari.";
   } else if (lead.consentSource === "formulari_reserva") {
     const safeCar = lead.carModel ? escapeHtml(lead.carModel) : "el vehicle seleccionat";
     const safeEvent = lead.eventName ? escapeHtml(lead.eventName) : "la prova seleccionada";
-    emailSubject = `Sol·licitud de reserva rebuda · ${lead.eventName || "VelociCAT"}`;
-    headline = `Hola ${safeName}, hem registrat la teva sol·licitud de reserva!`;
-    intro = `Gràcies per confiar en <strong>VelociCAT Racing Team</strong>. Hem rebut la teva sol·licitud per a <strong>${safeCar}</strong> a <strong>${safeEvent}</strong>. En breu contactarem amb tu per confirmar disponibilitat, logística i detalls tècnics.`;
+    emailSubject = `Sol·licitud de cessió de vehicle rebuda · ${lead.eventName || "VelociCAT"}`;
+    headline = `Hola ${safeName}, hem registrat la teva sol·licitud!`;
+    intro = `Gràcies per confiar en <strong>VelociCAT Junior Team</strong>. Hem rebut la teva sol·licitud per a la cessió de <strong>${safeCar}</strong> (amb assistència inclosa) a <strong>${safeEvent}</strong>. En breu contactarem amb tu per confirmar disponibilitat i detalls tècnics.`;
   }
 
   const marketingNote = lead.marketingOptIn
@@ -127,7 +127,7 @@ function buildWelcomeEmailHtml(lead: BrevoLeadPayload): { subject: string; htmlC
                 VELOCI<span style="color:#facc15;">CAT</span>
               </div>
               <div style="margin-top:4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#9ca3af;">
-                Racing Team · Escuderia de Ral·li
+                Junior Team · Escuderia de Ral·li
               </div>
             </td>
           </tr>
@@ -151,7 +151,7 @@ function buildWelcomeEmailHtml(lead: BrevoLeadPayload): { subject: string; htmlC
           </tr>
           <tr>
             <td style="background:#030712;padding:20px 32px;text-align:center;font-size:12px;color:#9ca3af;">
-              VelociCAT Racing Team · <a href="${siteUrl}/privacitat" style="color:#facc15;text-decoration:underline;">Política de privacitat</a>
+              VelociCAT Junior Team · <a href="${siteUrl}/privacitat" style="color:#facc15;text-decoration:underline;">Política de protecció de dades</a>
             </td>
           </tr>
         </table>
@@ -274,7 +274,7 @@ export async function syncLeadWithBrevo(lead: BrevoLeadPayload): Promise<BrevoSy
 
   // 2. Enviar email automàtic de benvinguda
   const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || "info@velocicat.cat";
-  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "VelociCAT Racing Team";
+  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "VelociCAT Junior Team";
   const templateId = parseOptionalInt(process.env.BREVO_WELCOME_TEMPLATE_ID);
 
   try {

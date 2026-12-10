@@ -5,7 +5,6 @@ import Link from "next/link";
 import { supabase } from "../../utils/supabase";
 import EventRecommendationsModal from "../../components/admin/EventRecommendationsModal";
 import { isTeamOwner, OWNER_ROLES_HINT } from "../../utils/teamRoles";
-import { sanitizePhone } from "../../utils/clientRecommendations";
 
 type Row = Record<string, any>;
 type Option = {
@@ -621,6 +620,7 @@ export default function AdminPage() {
         "bio",
         "photo_url",
         "car_id",
+        "owned_car_ids",
         "championship",
         "season",
         "social_url",
@@ -669,18 +669,48 @@ export default function AdminPage() {
       }
     }
 
-    if (activeTab === "drivers" && clean.car_id != null) {
-      const cId = Number(clean.car_id);
-      if (!Number.isInteger(cId) || !relations.cars.some((c) => c.id === cId)) clean.car_id = null;
+    if (activeTab === "drivers") {
+      if (Array.isArray(clean.owned_car_ids)) {
+        const validIds = Array.from(
+          new Set(
+            clean.owned_car_ids
+              .map((v: unknown) => Number(v))
+              .filter((id: number) => Number.isInteger(id) && relations.cars.some((c) => c.id === id))
+          )
+        );
+        clean.owned_car_ids = validIds;
+        clean.car_id = validIds[0] ?? null;
+      } else if (clean.car_id != null) {
+        const cId = Number(clean.car_id);
+        if (!Number.isInteger(cId) || !relations.cars.some((c) => c.id === cId)) {
+          clean.car_id = null;
+        }
+      }
     }
 
     if (activeTab === "news" && clean.published && !clean.published_at) {
       clean.published_at = new Date().toISOString();
     }
 
-    const res = editingItem?.id
+    let res = editingItem?.id
       ? await supabase.from(table).update(clean).eq("id", editingItem.id)
       : await supabase.from(table).insert(clean);
+
+    // Fallback segur si encara no s'ha executat supabase/driver-owned-cars.sql
+    if (
+      res.error &&
+      activeTab === "drivers" &&
+      "owned_car_ids" in clean &&
+      (res.error.code === "PGRST204" ||
+        res.error.code === "42703" ||
+        res.error.message.toLowerCase().includes("owned_car_ids"))
+    ) {
+      const fallbackClean = { ...clean };
+      delete fallbackClean.owned_car_ids;
+      res = editingItem?.id
+        ? await supabase.from(table).update(fallbackClean).eq("id", editingItem.id)
+        : await supabase.from(table).insert(fallbackClean);
+    }
 
     if (res.error) {
       setError("Error guardant: " + res.error.message);
@@ -944,7 +974,7 @@ export default function AdminPage() {
               <div>
                 <h1 className="text-3xl font-black italic uppercase text-gray-900">La Flota de Vehicles</h1>
                 <p className="text-sm font-medium text-gray-500 mt-1">
-                  Gestiona els cotxes de competició, tarifes de lloguer i fotografies
+                  Gestiona els cotxes de competició, tarifes de cessió i fotografies
                 </p>
               </div>
               <button
@@ -962,7 +992,7 @@ export default function AdminPage() {
                 <p className="mt-1 text-2xl font-black text-gray-950">{cotxes.length}</p>
               </div>
               <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                <span className="text-xs font-bold uppercase text-gray-500">Disponibles Lloguer</span>
+                <span className="text-xs font-bold uppercase text-gray-500">Disponibles Cessió</span>
                 <p className="mt-1 text-2xl font-black text-emerald-600">
                   {cotxes.filter((c) => c.ownership !== "particular" && (c.rentable_rally !== false || c.rentable_sprint)).length}
                 </p>
@@ -1173,7 +1203,7 @@ export default function AdminPage() {
                       onClick={() => setRecomanacionsEvent(ev)}
                       className="w-full rounded-xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-300 text-gray-950 font-black uppercase text-xs px-3.5 py-2.5 shadow-sm transition flex items-center justify-center gap-2 border border-yellow-300 hover:shadow-md"
                     >
-                      <span>🎯 Recomanacions de Lloguer (IA)</span>
+                      <span>🎯 Recomanacions de Cessió (IA)</span>
                       {ev.assigned_cars?.length ? (
                         <span className="rounded-full bg-gray-950/10 px-2 py-0.5 text-[10px] font-black">
                           {ev.assigned_cars.length} {ev.assigned_cars.length === 1 ? "vehicle" : "vehicles"}
@@ -1203,13 +1233,13 @@ export default function AdminPage() {
         )}
 
         {/* ========================================================= */}
-        {/* PESTANYA: RESERVES DE LLOGUER */}
+        {/* PESTANYA: RESERVES DE CESSIÓ */}
         {/* ========================================================= */}
         {activeTab === "bookings" && (
           <section className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-6 shadow-sm border">
               <div>
-                <h1 className="text-3xl font-black italic uppercase text-gray-900">Sol·licituds de Lloguer</h1>
+                <h1 className="text-3xl font-black italic uppercase text-gray-900">Sol·licituds de Cessió</h1>
                 <p className="text-sm font-medium text-gray-500 mt-1">
                   Gestió de reserves dels vehicles de competició de l'equip
                 </p>
@@ -1552,16 +1582,12 @@ export default function AdminPage() {
                           >
                             {r.status === "new" ? "Marcar com a llegit" : "Marcar com a nou"}
                           </button>
-                          {r.phone && sanitizePhone(r.phone) && (
+                          {r.email && (
                             <a
-                              href={`https://wa.me/${sanitizePhone(r.phone)}?text=${encodeURIComponent(
-                                `Hola ${r.name || ""}! Som l'equip de VelociCAT. Hem rebut el teu missatge sobre "${r.subject || "la nostra escuderia"}" i ens posem en contacte amb tu.`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-black uppercase text-white hover:bg-[#20ba5a] transition"
+                              href={`mailto:${r.email}?subject=${encodeURIComponent(`Re: ${r.subject || "VelociCAT Junior Team"}`)}`}
+                              className="rounded-lg bg-yellow-400 px-3 py-1.5 text-xs font-black uppercase text-gray-950 hover:bg-yellow-300 transition"
                             >
-                              Respondre per WhatsApp
+                              Respondre per email
                             </a>
                           )}
                           <button
@@ -1643,7 +1669,7 @@ export default function AdminPage() {
 
               {formCotxe.ownership === "escuderia" && (
                 <div className="rounded-xl bg-gray-50 p-4 border space-y-3">
-                  <p className="text-xs font-black uppercase text-gray-700">Tarifes de lloguer per a pilots</p>
+                  <p className="text-xs font-black uppercase text-gray-700">Tarifes de cessió per a pilots</p>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-gray-600 mb-1">Tarifa Rally (€)</label>
@@ -1671,7 +1697,7 @@ export default function AdminPage() {
                         checked={formCotxe.rentable_rally}
                         onChange={(e) => setFormCotxe({ ...formCotxe, rentable_rally: e.target.checked })}
                       />
-                      Lloguer disponible per a Rally
+                      Cessió disponible per a Rally
                     </label>
                     <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
                       <input
@@ -1679,7 +1705,7 @@ export default function AdminPage() {
                         checked={formCotxe.rentable_sprint}
                         onChange={(e) => setFormCotxe({ ...formCotxe, rentable_sprint: e.target.checked })}
                       />
-                      Lloguer disponible per a Sprint
+                      Cessió disponible per a Sprint
                     </label>
                   </div>
                 </div>
@@ -2859,7 +2885,15 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
   }
 
   if (tab === "drivers") {
-    const car = relations.cars.find((c) => c.id === row.car_id);
+    const ownedIds = Array.from(
+      new Set([
+        ...(row.car_id ? [Number(row.car_id)] : []),
+        ...(Array.isArray(row.owned_car_ids) ? row.owned_car_ids.map((id: unknown) => Number(id)) : []),
+      ])
+    ).filter((id) => Number.isInteger(id));
+    const ownedLabels = ownedIds
+      .map((id) => relations.cars.find((c) => c.id === id)?.label)
+      .filter(Boolean);
     return (
       <div className="flex items-center gap-3">
         {row.photo_url ? (
@@ -2874,7 +2908,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             {row.name} {row.number ? `#${row.number}` : ""}
           </b>
           <p className="text-xs text-gray-500">
-            {row.role} {car ? `· ${car.label}` : ""} {row.championship ? `· ${row.championship}` : ""}
+            {row.role} {ownedLabels.length ? `· ${ownedLabels.join(", ")}` : ""} {row.championship ? `· ${row.championship}` : ""}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <span
@@ -3136,7 +3170,7 @@ function CmsEditor({
       ["slug", "Adreça web curta (slug)", "input"],
       ["number", "Dorsal", "input"],
       ["role", "Funció (Propietari, Fundador, Director, Pilot, Copilot...)", "input"],
-      ["car_id", "Vehicle assignat", "relation-car"],
+      ["owned_car_ids", "Vehicles en propietat (pots marcar-ne més d'un)", "multi-cars"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],
       ["photo_url", "Fotografia", "image"],
@@ -3332,6 +3366,43 @@ function CmsEditor({
                     />
                   </label>
                   {uploadError && <span className="block text-xs font-bold text-red-600">{uploadError}</span>}
+                </div>
+              ) : type === "multi-cars" ? (
+                <div className="space-y-2 rounded-lg border bg-gray-50 p-3">
+                  {relations.cars.length === 0 ? (
+                    <p className="text-xs text-gray-500">Encara no hi ha vehicles registrats a la flota.</p>
+                  ) : (
+                    relations.cars.map((carOpt) => {
+                      const currentIds: number[] = Array.isArray(form.owned_car_ids)
+                        ? form.owned_car_ids.map((id: unknown) => Number(id)).filter((id: number) => Number.isInteger(id))
+                        : form.car_id
+                        ? [Number(form.car_id)]
+                        : [];
+                      const isChecked = currentIds.includes(carOpt.id);
+                      return (
+                        <label
+                          key={carOpt.id}
+                          className="flex cursor-pointer items-center gap-2.5 rounded-md bg-white px-3 py-2 text-xs font-bold text-gray-800 border border-gray-200 hover:border-yellow-400 transition"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const nextIds = e.target.checked
+                                ? Array.from(new Set([...currentIds, carOpt.id]))
+                                : currentIds.filter((id) => id !== carOpt.id);
+                              setForm({
+                                ...form,
+                                owned_car_ids: nextIds,
+                                car_id: nextIds[0] ?? null,
+                              });
+                            }}
+                          />
+                          <span>{carOpt.label}</span>
+                        </label>
+                      );
+                    })
+                  )}
                 </div>
               ) : type.startsWith("relation-") ? (
                 <select

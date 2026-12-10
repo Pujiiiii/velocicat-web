@@ -109,7 +109,7 @@ export function formatDatesCatalan(startDateStr: string, endDateStr: string): st
 }
 
 /**
- * Genera el missatge personalitzat de WhatsApp / Contacte
+ * Genera el missatge personalitzat de contacte per a la cessió del vehicle
  */
 export function buildPersonalizedPitch({
   clientName,
@@ -141,8 +141,8 @@ export function buildPersonalizedPitch({
 
   return (
     `Hola ${firstName}! 🏁 Des de l'equip de VelociCAT t'avisem en primícia que ja tenim obertes les places de competició per a ${eventLabel} "${eventName}" (${eventDates}).\n\n` +
-    `Com que ets un dels nostres pilots de confiança i el ${carModel}${priceNote} està disponible, contactem amb tu abans d'obrir-lo al públic general per si t'interessa reservar-lo per a aquesta cursa.\n\n` +
-    `Si vols que et guardem la plaça o vols comentar els detalls tècnics, respon-nos directament per aquí. Salut i gas! 🏎️💨`
+    `Com que ets un dels nostres pilots de confiança i el ${carModel}${priceNote} està disponible en cessió (amb assistència inclosa), contactem amb tu abans d'obrir-lo al públic general per si t'interessa reservar-lo per a aquesta cursa.\n\n` +
+    `Si vols que et guardem la plaça o vols comentar els detalls tècnics, respon-nos directament. Salut i gas! 🏎️💨`
   );
 }
 

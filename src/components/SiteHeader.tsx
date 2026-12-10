@@ -1,108 +1,130 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LiveBanner from "./LiveBanner";
 
 export default function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname() || "/";
+
   const links = [
-    ["L'escuderia", "/escuderia"],
-    ["Flota", "/flota"],
-    ["Calendari", "/rallys"],
-    ["Rally LIVE", "/live"],
-    ["Resultats", "/resultats"],
-    ["Actualitat", "/noticies"],
-    ["Galeria", "/galeria"],
-    ["Pilots", "/pilots"],
+    { label: "Inici", href: "/" },
+    { label: "Pilots", href: "/pilots" },
+    { label: "Junior Racing Team", href: "/junior-racing-team" },
+    { label: "Calendari", href: "/rallys" },
+    { label: "Rally LIVE", href: "/live" },
+    { label: "Contacte", href: "/contacte" },
   ];
+
+  const isLinkActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   return (
     <>
       <LiveBanner />
       <header className="sticky top-0 z-40 border-b-4 border-yellow-400 bg-white/95 shadow-sm backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <Link href="/" className="shrink-0 text-3xl font-black italic tracking-tighter text-red-600 transition hover:scale-105">
-            VELOCI<span className="text-yellow-400">CAT</span>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+          {/* Logo VelociCAT Junior Team */}
+          <Link
+            href="/"
+            className="group flex shrink-0 flex-col leading-none transition hover:scale-[1.02]"
+            aria-label="VelociCAT Junior Team - Inici"
+          >
+            <span className="text-3xl font-black italic tracking-tighter text-red-600">
+              VELOCI<span className="text-yellow-400">CAT</span>
+            </span>
+            <span className="mt-0.5 flex items-center gap-1.5 text-[10px] font-black uppercase italic tracking-[.22em] text-gray-900">
+              <svg className="h-2.5 w-3.5 shrink-0" viewBox="0 0 16 10" aria-hidden="true">
+                <rect x="0" y="0" width="4" height="5" fill="#111827" />
+                <rect x="4" y="5" width="4" height="5" fill="#111827" />
+                <rect x="8" y="0" width="4" height="5" fill="#111827" />
+                <rect x="12" y="5" width="4" height="5" fill="#111827" />
+              </svg>
+              <span>Junior Team</span>
+              <svg className="h-2.5 w-3.5 shrink-0" viewBox="0 0 16 10" aria-hidden="true">
+                <rect x="0" y="0" width="4" height="5" fill="#eab308" />
+                <rect x="4" y="5" width="4" height="5" fill="#eab308" />
+                <rect x="8" y="0" width="4" height="5" fill="#eab308" />
+                <rect x="12" y="5" width="4" height="5" fill="#eab308" />
+              </svg>
+            </span>
           </Link>
 
-          <nav className="hidden items-center gap-4 xl:gap-5 lg:flex">
-            {links.map(([label, href]) => (
-              <Link
-                key={href}
-                href={href}
-                className={
-                  "whitespace-nowrap text-xs xl:text-sm font-black uppercase tracking-wide transition hover:text-red-600 " +
-                  (href === "/live"
-                    ? "inline-flex items-center gap-1.5 text-red-600 font-extrabold"
-                    : "text-gray-700")
-                }
-              >
-                {href === "/live" && (
-                  <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />
-                )}
-                {label}
-              </Link>
-            ))}
-            <div className="flex items-center gap-2 pl-1">
-              <Link
-                href="/uneix-te"
-                className="whitespace-nowrap rounded bg-yellow-400 px-3.5 py-2 text-xs xl:text-sm font-black uppercase text-red-700 shadow-sm transition hover:bg-yellow-300"
-              >
-                Corre amb nosaltres
-              </Link>
-              <Link
-                href="/contacte"
-                className="whitespace-nowrap rounded bg-gray-900 px-3.5 py-2 text-xs xl:text-sm font-black uppercase text-white shadow-sm transition hover:bg-red-600"
-              >
-                Contacte
-              </Link>
-            </div>
+          {/* Navegació escriptori */}
+          <nav className="hidden items-center gap-6 lg:flex xl:gap-8" aria-label="Navegació principal">
+            {links.map(({ label, href }) => {
+              const active = isLinkActive(href);
+              const isLive = href === "/live";
+
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`relative whitespace-nowrap py-1.5 text-xs xl:text-sm font-black uppercase tracking-wide transition ${
+                    isLive
+                      ? "inline-flex items-center gap-1.5 text-red-600"
+                      : active
+                      ? "text-gray-950"
+                      : "text-gray-700 hover:text-red-600"
+                  }`}
+                >
+                  {isLive && <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />}
+                  <span>{label}</span>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-red-600"
+                    />
+                  )}
+                </Link>
+              );
+            })}
           </nav>
 
+          {/* Botó mòbil */}
           <button
+            type="button"
             aria-label={open ? "Tancar menú" : "Obrir menú"}
             aria-controls="mobile-navigation"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="rounded border-2 border-gray-900 px-3 py-2 font-black lg:hidden"
+            className="rounded-lg border-2 border-gray-900 px-3 py-1.5 font-black text-gray-900 lg:hidden"
           >
-            ☰
+            {open ? "✕" : "☰"}
           </button>
         </div>
 
+        {/* Navegació mòbil */}
         {open && (
           <nav
             id="mobile-navigation"
             aria-label="Navegació mòbil"
-            className="border-t bg-white px-4 pb-5 lg:hidden"
+            className="border-t border-gray-200 bg-white px-4 pb-5 lg:hidden"
           >
-            {links.map(([label, href]) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setOpen(false)}
-                className="block border-b py-3 font-black uppercase"
-              >
-                {label}
-              </Link>
-            ))}
-            <div className="mt-4 grid gap-2.5">
-              <Link
-                href="/uneix-te"
-                onClick={() => setOpen(false)}
-                className="block rounded bg-yellow-400 px-4 py-3 text-center font-black uppercase text-red-700"
-              >
-                Corre amb nosaltres
-              </Link>
-              <Link
-                href="/contacte"
-                onClick={() => setOpen(false)}
-                className="block rounded bg-red-600 px-4 py-3 text-center font-black uppercase text-white"
-              >
-                Contacte
-              </Link>
-            </div>
+            {links.map(({ label, href }) => {
+              const active = isLinkActive(href);
+              const isLive = href === "/live";
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center justify-between border-b border-gray-100 py-3 text-sm font-black uppercase ${
+                    active ? "text-red-600" : isLive ? "text-red-600" : "text-gray-800"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {isLive && <span className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />}
+                    {label}
+                  </span>
+                  {active && <span className="h-2 w-2 rounded-full bg-red-600" />}
+                </Link>
+              );
+            })}
           </nav>
         )}
       </header>

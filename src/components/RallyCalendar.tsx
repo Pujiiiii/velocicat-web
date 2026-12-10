@@ -969,12 +969,18 @@ export default function RallyCalendar({
                               </div>
                             )}
                             <div>
-                              <Link
-                                href={`/flota/${car.id}`}
-                                className="font-black uppercase italic leading-tight text-gray-900 hover:text-red-600 transition"
-                              >
-                                {car.model}
-                              </Link>
+                              {car.model.toLowerCase().includes("focus") ? (
+                                <Link
+                                  href="/junior-racing-team/ford-focus"
+                                  className="font-black uppercase italic leading-tight text-gray-900 hover:text-red-600 transition"
+                                >
+                                  {car.model}
+                                </Link>
+                              ) : (
+                                <h5 className="font-black uppercase italic leading-tight text-gray-900">
+                                  {car.model}
+                                </h5>
+                              )}
                               <div className="mt-1 flex flex-col items-start gap-1">
                                 {car.fia_group && (
                                   <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
@@ -983,11 +989,11 @@ export default function RallyCalendar({
                                 )}
                                 {isPrivate ? (
                                   <span className="text-xs font-bold text-gray-500">
-                                    Vehicle particular · no llogable
+                                    Vehicle particular · no disponible en cessió
                                   </span>
                                 ) : isRentable ? (
                                   <span className="text-sm font-black text-gray-800">
-                                    {rentalRate ?? 0}€ / cursa
+                                    {rentalRate ?? 0}€ / cursa (assistència inclosa)
                                   </span>
                                 ) : (
                                   <span className="text-xs font-bold text-red-700">

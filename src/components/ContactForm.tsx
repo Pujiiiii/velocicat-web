@@ -3,9 +3,20 @@
 import { FormEvent, useState } from "react";
 import ConsentCheckboxes from "./ConsentCheckboxes";
 
-export default function ContactForm() {
+export const CONTACT_SUBJECTS = [
+  "Sol·licitud d'escuderia",
+  "Reserva vehicle",
+  "Assistència a particular",
+  "Junior Team promoció",
+  "Altres",
+] as const;
+
+export type ContactSubject = (typeof CONTACT_SUBJECTS)[number];
+
+export default function ContactForm({ initialSubject }: { initialSubject?: ContactSubject }) {
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [subject, setSubject] = useState<string>(initialSubject || CONTACT_SUBJECTS[0]);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
 
@@ -29,7 +40,8 @@ export default function ContactForm() {
       message: String(data.get("message") || "").trim(),
       privacyAccepted,
       marketingOptIn,
-      consentSource: "formulari_contacte",
+      consentSource:
+        subject === "Sol·licitud d'escuderia" ? "formulari_escuderia" : "formulari_contacte",
     };
 
     try {
@@ -175,13 +187,18 @@ export default function ContactForm() {
         <label htmlFor="contact-subject" className={labelClass}>
           Motiu de contacte *
         </label>
-        <select id="contact-subject" name="subject" className={fieldClass} defaultValue="Reserva de vehicle">
-          <option className="bg-white text-gray-950">Reserva de vehicle</option>
-          <option className="bg-white text-gray-950">Sol·licitud d&apos;escuderia</option>
-          <option className="bg-white text-gray-950">Patrocini</option>
-          <option className="bg-white text-gray-950">Premsa</option>
-          <option className="bg-white text-gray-950">Col·laboració</option>
-          <option className="bg-white text-gray-950">Altres</option>
+        <select
+          id="contact-subject"
+          name="subject"
+          className={fieldClass}
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+        >
+          {CONTACT_SUBJECTS.map((option) => (
+            <option key={option} value={option} className="bg-white text-gray-950">
+              {option}
+            </option>
+          ))}
         </select>
       </div>
 

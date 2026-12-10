@@ -6,25 +6,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const routes = [
     "/",
-    "/escuderia",
-    "/uneix-te",
     "/pilots",
-    "/flota",
+    "/junior-racing-team",
+    "/junior-racing-team/ford-focus",
     "/rallys",
     "/live",
-    "/resultats",
-    "/noticies",
-    "/galeria",
-    "/patrocinadors",
     "/contacte",
     "/privacitat",
     "/avis-legal",
+    "/cookies",
   ];
 
-  const [{ data: pilots }, { data: news }, { data: cars }, { data: events }] = await Promise.all([
+  const [{ data: pilots }, { data: events }] = await Promise.all([
     supabase.from("drivers").select("slug").eq("published", true),
-    supabase.from("news_posts").select("slug,published_at").eq("published", true),
-    supabase.from("rally_cars").select("id"),
     supabase.from("rally_events").select("id"),
   ]);
 
@@ -34,32 +28,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency:
         url === "/" || url === "/live"
           ? ("daily" as const)
-          : url === "/privacitat" || url === "/avis-legal"
+          : url === "/privacitat" || url === "/avis-legal" || url === "/cookies"
           ? ("monthly" as const)
           : ("weekly" as const),
       priority:
         url === "/"
           ? 1
-          : url === "/live" || url === "/uneix-te"
+          : url === "/junior-racing-team" || url === "/live"
           ? 0.9
-          : url === "/privacitat" || url === "/avis-legal"
+          : url === "/privacitat" || url === "/avis-legal" || url === "/cookies"
           ? 0.3
           : 0.7,
     })),
     ...(pilots || []).map((x) => ({
       url: `${base}/pilots/${x.slug}`,
       changeFrequency: "monthly" as const,
-      priority: 0.6,
-    })),
-    ...(news || []).map((x) => ({
-      url: `${base}/noticies/${x.slug}`,
-      lastModified: x.published_at || undefined,
-      changeFrequency: "monthly" as const,
-      priority: 0.6,
-    })),
-    ...(cars || []).map((x) => ({
-      url: `${base}/flota/${x.id}`,
-      changeFrequency: "weekly" as const,
       priority: 0.6,
     })),
     ...(events || []).map((x) => ({

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import PageShell from "../../../components/PageShell";
+import LaurelBadge from "../../../components/LaurelBadge";
 import { supabase } from "../../../utils/supabase";
 
 export const revalidate = 15;
@@ -193,21 +194,37 @@ export default async function Page({ params }: Props) {
                         </p>
                       )}
                     </div>
-                    <div className="text-right">
-                      <span className="text-2xl font-black text-red-600">
-                        {x.status === "dnf"
-                          ? "DNF"
-                          : x.status === "dsq"
-                          ? "DSQ"
-                          : x.category_position
-                          ? `P${x.category_position}`
-                          : "Classificat"}
-                      </span>
-                      {x.overall_position && (
-                        <span className="block text-xs font-bold uppercase text-gray-500">
-                          P{x.overall_position} general
+                    <div className="flex items-center gap-2.5">
+                      <LaurelBadge
+                        position={
+                          (!x.status || x.status === "finished")
+                            ? x.category_position && x.category_position <= 3
+                              ? x.category_position
+                              : x.overall_position && x.overall_position <= 3
+                              ? x.overall_position
+                              : null
+                            : null
+                        }
+                        size="sm"
+                      />
+                      <div className="text-right">
+                        <span className="text-2xl font-black text-red-600">
+                          {x.status === "dnf"
+                            ? "DNF"
+                            : x.status === "dsq"
+                            ? "DSQ"
+                            : x.status === "dns"
+                            ? "DNS"
+                            : x.category_position
+                            ? `P${x.category_position}`
+                            : "Classificat"}
                         </span>
-                      )}
+                        {x.overall_position && (
+                          <span className="block text-xs font-bold uppercase text-gray-500">
+                            P{x.overall_position} general
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -228,7 +245,7 @@ export default async function Page({ params }: Props) {
             Contactar amb l'equip
           </Link>
           <Link
-            href="/#calendari"
+            href="/rallys"
             className="rounded-xl bg-gray-200 px-6 py-3.5 font-black uppercase text-gray-800 transition hover:bg-gray-300"
           >
             &larr; Tornar al calendari

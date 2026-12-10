@@ -7,9 +7,9 @@ import { isRacingMember } from "../../utils/teamRoles";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Pilots i Equip Esportiu | VelociCAT Racing Team",
+  title: "Pilots | VelociCAT Junior Team",
   description:
-    "Descobreix els pilots i copilots que competeixen sota el nom de VelociCAT Racing Team.",
+    "Descobreix els pilots i copilots de VelociCAT Junior Team, el seu palmarès i els seus vehicles de competició.",
   alternates: { canonical: "/pilots" },
 };
 
@@ -26,45 +26,45 @@ interface DriverRow {
 export default async function Page() {
   const { data } = await supabase
     .from("drivers")
-    .select("*,rally_cars(model,fia_group)")
+    .select("id,name,slug,number,role,photo_url,championship")
     .eq("published", true)
     .order("name");
 
   const all = (data || []) as DriverRow[];
   const racingMembers = all.filter((m) => isRacingMember(m));
+  const list = racingMembers.length > 0 ? racingMembers : all;
 
   return (
     <PageShell>
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-3 py-12 sm:px-6 sm:py-20 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-black uppercase tracking-wider text-red-600">Equip esportiu</p>
-            <h1 className="mt-2 text-5xl font-black italic uppercase text-gray-950">
-              Pilots i copilots
+            <p className="font-black uppercase tracking-wider text-red-600 text-xs sm:text-sm">
+              Equip esportiu
+            </p>
+            <h1 className="mt-1.5 text-4xl font-black italic uppercase text-gray-950 sm:text-5xl">
+              Pilots
             </h1>
-            <p className="mt-3 max-w-2xl text-gray-600">
-              Els esportistes que surten als trams defensant els colors de VelociCAT. Coneix també la direcció i propietaris a{" "}
-              <Link href="/escuderia" className="font-bold text-red-600 underline">
-                L&apos;escuderia
-              </Link>
-              .
+            <p className="mt-2 max-w-2xl text-sm text-gray-600 sm:text-base">
+              Consulta el palmarès destacat i els vehicles en propietat de cada pilot de VelociCAT Junior Team.
             </p>
           </div>
           <Link
-            href="/uneix-te"
-            className="rounded-xl bg-yellow-400 px-5 py-3 text-xs font-black uppercase text-red-700 shadow-sm transition hover:bg-yellow-300"
+            href="/junior-racing-team"
+            className="rounded-xl bg-yellow-400 px-4 py-2.5 text-xs font-black uppercase text-red-700 shadow-sm transition hover:bg-yellow-300"
           >
-            Vols córrer amb nosaltres? &rarr;
+            Junior Racing Team &rarr;
           </Link>
         </div>
 
-        {racingMembers.length ? (
-          <div className="mt-12 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {racingMembers.map((p) => (
+        {/* Graella compacta de 2 per fila en mòbil (4 visibles en 2x2), fins a 4 en escriptori */}
+        {list.length ? (
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
+            {list.map((p) => (
               <Link
                 href={"/pilots/" + p.slug}
                 key={p.id}
-                className="group overflow-hidden rounded-2xl bg-gray-950 text-white shadow-xl transition hover:-translate-y-1"
+                className="group overflow-hidden rounded-xl sm:rounded-2xl bg-gray-950 text-white shadow-md transition hover:-translate-y-1 hover:shadow-xl flex flex-col"
               >
                 {p.photo_url ? (
                   <img
@@ -72,19 +72,26 @@ export default async function Page() {
                     alt={p.name}
                     loading="lazy"
                     decoding="async"
-                    className="h-72 w-full object-cover transition duration-300 group-hover:scale-105"
+                    className="h-32 w-full object-cover object-top transition duration-300 group-hover:scale-105 sm:h-52 lg:h-60"
                   />
                 ) : (
-                  <div className="flex h-72 items-center justify-center bg-gray-800 text-6xl font-black text-yellow-400">
+                  <div className="flex h-32 items-center justify-center bg-gray-800 text-3xl font-black text-yellow-400 sm:h-52 sm:text-5xl lg:h-60">
                     #{p.number || "—"}
                   </div>
                 )}
-                <div className="p-6">
-                  <span className="text-sm font-black uppercase text-yellow-400">
-                    #{p.number || "—"} · {p.role}
-                  </span>
-                  <h2 className="mt-2 text-3xl font-black italic uppercase">{p.name}</h2>
-                  <p className="mt-2 text-gray-400">{p.championship || "Temporada VelociCAT"}</p>
+                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-5">
+                  <div>
+                    <span className="block truncate text-[10px] font-black uppercase text-yellow-400 sm:text-xs">
+                      {p.number ? `#${p.number} · ` : ""}
+                      {p.role || "Pilot"}
+                    </span>
+                    <h2 className="mt-1 text-sm font-black italic uppercase leading-tight sm:text-xl lg:text-2xl line-clamp-2">
+                      {p.name}
+                    </h2>
+                  </div>
+                  <p className="mt-1.5 truncate text-[11px] text-gray-400 sm:mt-2 sm:text-xs">
+                    {p.championship || "VelociCAT Junior Team"}
+                  </p>
                 </div>
               </Link>
             ))}
