@@ -23,26 +23,33 @@ export default function SiteHeader() {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const isJuniorTeamSection =
+    pathname === "/junior-racing-team" || pathname.startsWith("/junior-racing-team/");
+
   return (
     <>
       <LiveBanner />
       <header className="sticky top-0 z-40 border-b-4 border-yellow-400 bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:px-8">
-          {/* Logo VelociCAT + Junior Team (esquerra) */}
+          {/* Logo VelociCAT (mostra també el logotip de Junior Team només dins l'apartat Junior Team) */}
           <Link
             href="/"
             className="group flex w-fit shrink-0 items-center gap-2.5 leading-none transition hover:scale-[1.02] lg:justify-self-start"
-            aria-label="VelociCAT Junior Team - Inici"
+            aria-label="VelociCAT - Inici"
           >
-            <span className="font-display text-2xl font-black italic tracking-tight text-red-600 sm:text-[1.85rem]">
+            <span className="font-display text-2xl font-black italic tracking-tight text-red-600 sm:text-[1.95rem]">
               VELOCI<span className="text-yellow-400">CAT</span>
             </span>
-            <span className="h-6 w-[2px] bg-gray-200" aria-hidden="true" />
-            <img
-              src="/images/junior-team-logo.png"
-              alt="Junior Team"
-              className="h-6 w-auto object-contain sm:h-7"
-            />
+            {isJuniorTeamSection && (
+              <>
+                <span className="h-6 w-[2px] bg-gray-200" aria-hidden="true" />
+                <img
+                  src="/images/junior-team-logo.png"
+                  alt="Junior Team"
+                  className="h-6 w-auto object-contain sm:h-7"
+                />
+              </>
+            )}
           </Link>
 
           {/* Navegació escriptori perfectament centrada al mig */}

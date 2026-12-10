@@ -73,7 +73,7 @@ export default async function JuniorRacingTeamPage() {
             <img
               src="/images/junior-team-logo.png"
               alt="Junior Team"
-              className="mb-2 h-8 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-10"
+              className="mb-2.5 h-11 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-14 lg:h-[3.75rem]"
             />
             <h1 className="font-display text-2xl font-black uppercase italic leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.25rem] xl:text-[2.45rem] 2xl:text-[2.65rem]">
               <span className="block text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
