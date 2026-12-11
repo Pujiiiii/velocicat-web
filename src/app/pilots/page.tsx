@@ -11,34 +11,67 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Pilots | VelociCAT Junior Team",
   description:
-    "Descobreix els pilots i copilots de VelociCAT Junior Team, el seu palmarès i els seus vehicles de competició.",
+    "Descobreix els pilots i copilots de VelociCAT Junior Team i els seus vehicles de competició.",
   alternates: { canonical: "/pilots" },
 };
 
 interface DriverRow {
   id: number;
   name: string;
-  slug: string;
-  number?: string | null;
   role?: string | null;
   photo_url?: string | null;
-  championship?: string | null;
+  car_id?: number | null;
+  owned_car_ids?: Array<number | string> | null;
+}
+
+interface CarRow {
+  id: number;
+  model: string;
+  photos?: string[] | null;
+}
+
+function getOrderedOwnedCarIds(driver: DriverRow): number[] {
+  const ordered: number[] = [];
+  const seen = new Set<number>();
+
+  const pushId = (raw: unknown) => {
+    const n = Number(raw);
+    if (Number.isInteger(n) && n > 0 && !seen.has(n)) {
+      seen.add(n);
+      ordered.push(n);
+    }
+  };
+
+  // El cotxe principal (car_id) sempre encapçala la llista
+  if (driver.car_id != null) pushId(driver.car_id);
+  if (Array.isArray(driver.owned_car_ids)) {
+    for (const rawId of driver.owned_car_ids) pushId(rawId);
+  }
+  return ordered;
 }
 
 export default async function Page() {
-  const { data } = await supabase
-    .from("drivers")
-    .select("id,name,slug,number,role,photo_url,championship")
-    .eq("published", true)
-    .order("name");
+  const [{ data: driversData }, { data: carsData }] = await Promise.all([
+    supabase
+      .from("drivers")
+      .select("id,name,role,photo_url,car_id,owned_car_ids")
+      .eq("published", true)
+      .order("name"),
+    supabase.from("rally_cars").select("id,model,photos"),
+  ]);
 
-  const all = (data || []) as DriverRow[];
+  const all = (driversData || []) as DriverRow[];
   const racingMembers = all.filter((m) => isRacingMember(m));
   const list = racingMembers.length > 0 ? racingMembers : all;
 
+  const carsById = new Map<number, CarRow>();
+  for (const car of (carsData || []) as CarRow[]) {
+    carsById.set(Number(car.id), car);
+  }
+
   return (
     <PageShell>
-      <section className="mx-auto max-w-7xl overflow-x-clip px-3 py-12 sm:px-6 sm:py-20 lg:px-8">
+      <section className="mx-auto max-w-6xl overflow-x-clip px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div style={{ "--vc-delay": "0ms" } as CSSProperties} className="vc-hero-up">
             <p className="font-black uppercase tracking-wider text-red-600 text-xs sm:text-sm">
@@ -48,7 +81,7 @@ export default async function Page() {
               Pilots
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-gray-600 sm:text-base">
-              Consulta el palmarès destacat i els vehicles en propietat de cada pilot de VelociCAT Junior Team.
+              Coneix els pilots i copilots de VelociCAT Junior Team i els vehicles amb què competeixen.
             </p>
           </div>
           <Link
@@ -66,45 +99,127 @@ export default async function Page() {
           </Link>
         </div>
 
-        {/* Graella compacta de 2 per fila en mòbil (4 visibles en 2x2), fins a 4 en escriptori */}
+        {/* Llista d'1 carta ampla per fila, alternant esquerra/dreta amb la foto del pilot sempre al centre */}
         {list.length ? (
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-            {list.map((p, idx) => (
-              <Reveal key={p.id} variant="up" delay={(idx % 4) * 70} className="flex">
-                <Link
-                  href={"/pilots/" + p.slug}
-                  className="group flex w-full flex-col overflow-hidden rounded-xl bg-gray-950 text-white shadow-md transition hover:-translate-y-1 hover:shadow-xl sm:rounded-2xl"
-                >
-                  {p.photo_url ? (
-                    <img
-                      src={p.photo_url}
-                      alt={p.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-32 w-full object-cover object-top transition duration-300 group-hover:scale-105 sm:h-52 lg:h-60"
-                    />
-                  ) : (
-                    <div className="flex h-32 items-center justify-center bg-gray-800 text-3xl font-black text-yellow-400 sm:h-52 sm:text-5xl lg:h-60">
-                      #{p.number || "—"}
+          <div className="mt-10 space-y-6 sm:space-y-8">
+            {list.map((p, idx) => {
+              const ownedCars = getOrderedOwnedCarIds(p)
+                .map((id) => carsById.get(id))
+                .filter((c): c is CarRow => Boolean(c));
+              const primaryCar = ownedCars[0] || null;
+              const primaryCarPhoto = primaryCar?.photos?.[0] || null;
+              const isCarOnLeft = idx % 2 === 0;
+              const initials = p.name
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part) => part[0]?.toUpperCase() || "")
+                .join("");
+
+              return (
+                <Reveal key={p.id} variant={isCarOnLeft ? "left" : "right"} delay={Math.min(idx, 3) * 60}>
+                  <article className="overflow-hidden rounded-2xl border-2 border-gray-950 bg-gray-950 text-white shadow-xl">
+                    <div className="grid md:grid-cols-[1.15fr_230px_1.15fr] lg:grid-cols-[1.2fr_270px_1.2fr] md:min-h-[270px]">
+                      {/* BLOC 1: FOTO DEL COTXE PRINCIPAL (esquerra en imparells, dreta en parells; sota en mòbil) */}
+                      <div
+                        className={`relative order-3 overflow-hidden bg-gray-900 ${
+                          isCarOnLeft ? "md:order-1" : "md:order-3"
+                        }`}
+                      >
+                        {primaryCarPhoto ? (
+                          <img
+                            src={primaryCarPhoto}
+                            alt={primaryCar?.model || `Vehicle de ${p.name}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-52 w-full object-cover md:h-full"
+                          />
+                        ) : (
+                          <div className="flex h-44 w-full flex-col items-center justify-center gap-2.5 bg-gradient-to-br from-gray-900 via-gray-950 to-black p-6 text-center md:h-full">
+                            <img
+                              src="/images/icons/icon-car.png"
+                              alt=""
+                              aria-hidden="true"
+                              className="h-10 w-12 object-contain opacity-60"
+                            />
+                            <span className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
+                              {primaryCar ? primaryCar.model : "Sense foto de vehicle"}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* BLOC 2 (SEMPRE AL CENTRE): FOTO DEL PILOT */}
+                      <div className="relative order-1 border-b-4 border-yellow-400 bg-gray-900 md:order-2 md:border-b-0 md:border-x-4">
+                        {p.photo_url ? (
+                          <img
+                            src={p.photo_url}
+                            alt={p.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-64 w-full object-cover object-top md:h-full"
+                          />
+                        ) : (
+                          <div className="flex h-56 w-full flex-col items-center justify-center bg-gradient-to-br from-gray-800 via-gray-900 to-black p-6 text-center md:h-full">
+                            <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-yellow-400/50 bg-white/5 font-display text-2xl font-black italic text-yellow-400">
+                              {initials || "VC"}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* BLOC 3: NOM + ETIQUETA DE ROL + LLISTA DE COTXES */}
+                      <div
+                        className={`order-2 flex flex-col justify-center bg-gradient-to-br from-gray-950 via-gray-950 to-gray-900 p-6 sm:p-8 ${
+                          isCarOnLeft ? "md:order-3" : "md:order-1"
+                        }`}
+                      >
+                        {/* 1. Nom del pilot */}
+                        <h2 className="font-display text-2xl font-black uppercase italic leading-tight tracking-tight text-white sm:text-3xl">
+                          {p.name}
+                        </h2>
+
+                        {/* 2. Etiqueta amb el rol al mig del nom i els cotxes */}
+                        <div className="mt-3">
+                          <span className="inline-flex items-center rounded-md bg-red-600 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-white shadow-xs">
+                            {p.role || "Pilot"}
+                          </span>
+                        </div>
+
+                        {/* 3. Llista de cotxes (només el nom de cada model) */}
+                        <div className="mt-5 border-t border-white/10 pt-4">
+                          <p className="text-[11px] font-extrabold uppercase tracking-[.2em] text-yellow-400">
+                            {ownedCars.length > 1 ? "Vehicles" : "Vehicle"}
+                          </p>
+                          {ownedCars.length > 0 ? (
+                            <ul className="mt-2.5 space-y-2">
+                              {ownedCars.map((car) => (
+                                <li
+                                  key={car.id}
+                                  className="flex items-center gap-2.5 text-sm font-bold text-gray-100 sm:text-base"
+                                >
+                                  <img
+                                    src="/images/icons/icon-car.png"
+                                    alt=""
+                                    aria-hidden="true"
+                                    className="h-4 w-5 shrink-0 object-contain"
+                                  />
+                                  <span>{car.model}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="mt-2 text-sm font-medium text-gray-400">
+                              Sense vehicle assignat
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-5">
-                    <div>
-                      <span className="block truncate text-[10px] font-black uppercase text-yellow-400 sm:text-xs">
-                        {p.number ? `#${p.number} · ` : ""}
-                        {p.role || "Pilot"}
-                      </span>
-                      <h2 className="mt-1 text-sm font-black italic uppercase leading-tight sm:text-xl lg:text-2xl line-clamp-2">
-                        {p.name}
-                      </h2>
-                    </div>
-                    <p className="mt-1.5 truncate text-[11px] text-gray-400 sm:mt-2 sm:text-xs">
-                      {p.championship || "VelociCAT Junior Team"}
-                    </p>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
+                  </article>
+                </Reveal>
+              );
+            })}
           </div>
         ) : (
           <div className="mt-10 rounded-xl border-2 border-dashed p-12 text-center font-bold text-gray-500">

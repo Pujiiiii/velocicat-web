@@ -122,11 +122,11 @@ function buildWelcomeEmailHtml(lead: BrevoLeadPayload): { subject: string; htmlC
       <td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e7eb;">
           <tr>
-            <td style="background:#030712;padding:28px 32px;border-bottom:4px solid #facc15;">
-              <div style="font-size:28px;font-weight:900;font-style:italic;letter-spacing:-0.5px;color:#dc2626;">
-                VELOCI<span style="color:#facc15;">CAT</span>
-              </div>
-              <div style="margin-top:4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#9ca3af;">
+            <td style="background:#ffffff;padding:24px 32px;border-bottom:4px solid #facc15;">
+              <a href="${siteUrl}" style="text-decoration:none;display:inline-block;">
+                <img src="${siteUrl}/images/velocicat-logo.png" alt="VelociCAT" height="44" style="display:block;height:44px;width:auto;border:0;" />
+              </a>
+              <div style="margin-top:8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#6b7280;">
                 Junior Team · Escuderia de Ral·li
               </div>
             </td>

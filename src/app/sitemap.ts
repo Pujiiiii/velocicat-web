@@ -17,10 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/cookies",
   ];
 
-  const [{ data: pilots }, { data: events }] = await Promise.all([
-    supabase.from("drivers").select("slug").eq("published", true),
-    supabase.from("rally_events").select("id"),
-  ]);
+  const { data: events } = await supabase.from("rally_events").select("id");
 
   return [
     ...routes.map((url) => ({
@@ -39,11 +36,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           : url === "/privacitat" || url === "/avis-legal" || url === "/cookies"
           ? 0.3
           : 0.7,
-    })),
-    ...(pilots || []).map((x) => ({
-      url: `${base}/pilots/${x.slug}`,
-      changeFrequency: "monthly" as const,
-      priority: 0.6,
     })),
     ...(events || []).map((x) => ({
       url: `${base}/rallys/${x.id}`,

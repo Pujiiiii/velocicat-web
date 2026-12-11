@@ -14,7 +14,7 @@ export interface EventLiveUpdate {
   message: string | null;
   is_live: boolean;
   created_at: string;
-  drivers: { name: string; number?: string | null } | null;
+  drivers: { name: string } | null;
 }
 
 interface EventLivePanelProps {
@@ -45,7 +45,7 @@ export default function EventLivePanel({
     try {
       const { data } = await supabase
         .from("live_updates")
-        .select("id,stage,position,category_position,time,gap,message,is_live,created_at,drivers(name,number)")
+        .select("id,stage,position,category_position,time,gap,message,is_live,created_at,drivers(name)")
         .eq("event_id", eventId)
         .order("created_at", { ascending: false })
         .limit(50);

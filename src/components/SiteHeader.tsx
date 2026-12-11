@@ -37,12 +37,14 @@ export default function SiteHeader() {
             className="group flex w-fit shrink-0 items-center gap-2.5 leading-none transition hover:scale-[1.02] lg:justify-self-start"
             aria-label="VelociCAT - Inici"
           >
-            <span className="font-display text-2xl font-black italic tracking-tight text-red-600 sm:text-[1.95rem]">
-              VELOCI<span className="text-yellow-400">CAT</span>
-            </span>
+            <img
+              src="/images/velocicat-logo.png"
+              alt="VelociCAT - El Club de la Velocitat"
+              className="h-9 w-auto object-contain sm:h-11"
+            />
             {isJuniorTeamSection && (
               <>
-                <span className="h-6 w-[2px] bg-gray-200" aria-hidden="true" />
+                <span className="h-7 w-[2px] bg-gray-200" aria-hidden="true" />
                 <img
                   src="/images/junior-team-logo.png"
                   alt="Junior Team"

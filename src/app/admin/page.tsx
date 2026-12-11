@@ -11,7 +11,6 @@ type Option = {
   id: number;
   label: string;
   eventType?: string;
-  number?: string;
   slug?: string;
   carId?: number;
   ownedCarIds?: number[];
@@ -169,7 +168,7 @@ export default function AdminPage() {
   const loadRelations = useCallback(async () => {
     const [eventsRes, driversRes, carsRes] = await Promise.all([
       supabase.from("rally_events").select("id,name,start_date,event_type").order("start_date", { ascending: false }),
-      supabase.from("drivers").select("id,name,slug,number,car_id,owned_car_ids,role").order("name"),
+      supabase.from("drivers").select("id,name,slug,car_id,owned_car_ids,role").order("name"),
       supabase.from("rally_cars").select("id,model,fia_group").order("model"),
     ]);
 
@@ -189,9 +188,8 @@ export default function AdminPage() {
         ).filter((id) => Number.isInteger(id));
         return {
           id: Number(d.id),
-          label: String(d.name) + (d.number ? " #" + d.number : ""),
+          label: String(d.name),
           slug: d.slug ? String(d.slug) : undefined,
-          number: d.number ? String(d.number) : "",
           carId: d.car_id ? Number(d.car_id) : undefined,
           ownedCarIds,
           role: d.role,
@@ -627,7 +625,6 @@ export default function AdminPage() {
       drivers: [
         "name",
         "slug",
-        "number",
         "role",
         "bio",
         "photo_url",
@@ -792,10 +789,14 @@ export default function AdminPage() {
   if (loading && !session) {
     return (
       <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-white">
-        <div className="text-2xl font-black italic">
-          VELOCI<span className="text-yellow-400">CAT</span> Admin
+        <div className="rounded-xl bg-white px-4 py-2 shadow-lg">
+          <img
+            src="/images/velocicat-logo.png"
+            alt="VelociCAT"
+            className="h-10 w-auto object-contain"
+          />
         </div>
-        <p className="mt-4 font-bold text-gray-400 animate-pulse">Carregant el panell d'administració...</p>
+        <p className="mt-4 font-bold text-gray-400 animate-pulse">Carregant el panell d&apos;administració...</p>
       </div>
     );
   }
@@ -829,8 +830,13 @@ export default function AdminPage() {
             <span className="text-xs font-black uppercase tracking-wider text-red-600 bg-red-50 px-3 py-1 rounded-full">
               VelociCAT Junior Team
             </span>
-            <h1 className="text-3xl font-black italic text-gray-950 uppercase mt-3">
-              VELOCI<span className="text-yellow-500">CAT</span> Admin
+            <img
+              src="/images/velocicat-logo.png"
+              alt="VelociCAT - El Club de la Velocitat"
+              className="mx-auto mt-4 h-12 w-auto object-contain"
+            />
+            <h1 className="mt-2 text-sm font-black uppercase tracking-widest text-gray-900">
+              Panell d&apos;Administració
             </h1>
             <p className="text-sm text-gray-500 mt-1">Gestió de vehicles, calendari, cessió, pilots, palmarès i Rally LIVE</p>
           </div>
@@ -884,9 +890,20 @@ export default function AdminPage() {
       <header className="sticky top-0 z-40 bg-gray-950 text-white shadow-lg border-b border-gray-800">
         <div className="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="text-xl font-black italic uppercase tracking-wider">
-              VELOCI<span className="text-yellow-400">CAT</span>
-              <span className="ml-2 text-xs font-black uppercase text-gray-400 bg-gray-900 px-2 py-0.5 rounded border border-gray-800">
+            <div className="flex items-center gap-2.5">
+              <Link
+                href="/"
+                target="_blank"
+                aria-label="VelociCAT - Inici"
+                className="inline-flex items-center rounded-lg bg-white px-2.5 py-1 shadow-xs transition hover:scale-[1.02]"
+              >
+                <img
+                  src="/images/velocicat-logo.png"
+                  alt="VelociCAT"
+                  className="h-7 w-auto object-contain"
+                />
+              </Link>
+              <span className="text-xs font-black uppercase text-gray-400 bg-gray-900 px-2 py-0.5 rounded border border-gray-800">
                 Junior Team · Admin
               </span>
             </div>
@@ -1092,16 +1109,12 @@ export default function AdminPage() {
                           const owners = relations.drivers.filter((d) =>
                             d.ownedCarIds?.includes(Number(c.id))
                           );
-                          if (owners.length > 0 && owners[0].slug) {
+                          if (owners.length > 0) {
                             return (
-                              <Link
-                                href={`/pilots/${owners[0].slug}`}
-                                target="_blank"
-                                className="font-bold text-gray-600 hover:text-red-600 transition flex items-center gap-1"
-                              >
+                              <span className="font-bold text-gray-600">
                                 {owners[0].label}
-                                {owners.length > 1 ? ` (+${owners.length - 1})` : ""} ↗
-                              </Link>
+                                {owners.length > 1 ? ` (+${owners.length - 1})` : ""}
+                              </span>
                             );
                           }
                           return (
@@ -2092,7 +2105,7 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
       title: "Abans del ral·li · Preparació",
       points: [
         "Comprova que la prova està creada a la pestanya Calendari amb les dates correctes.",
-        "Assegura't que el pilot (o pilots) que seguiran el directe existeixen a la pestanya Pilots amb el seu dorsal actualitzat (això ajuda l'extractor automàtic a reconèixer-los).",
+        "Assegura't que el pilot (o pilots) que seguiran el directe existeixen a la pestanya Pilots (això ajuda l'extractor automàtic a reconèixer-los).",
       ],
     },
     {
@@ -2245,7 +2258,7 @@ function ConsolidarResultatsModal({
       try {
         const { data, error } = await supabase
           .from("live_updates")
-          .select("*,drivers(id,name,number,car_id,role)")
+          .select("*,drivers(id,name,car_id,role)")
           .eq("event_id", selectedEventId)
           .order("id", { ascending: true });
 
@@ -2830,8 +2843,7 @@ function LiveSyncStation({
           body: JSON.stringify({
             url: inputMode === "url" ? timingUrl.trim() : undefined,
             rawText: inputMode === "text" ? rawText.trim() : undefined,
-            driverName: selDr ? selDr.label.replace(/#\d+/, "").trim() : "VelociCAT",
-            driverNumber: selDr?.number || undefined,
+            driverName: selDr ? selDr.label.trim() : "VelociCAT",
             rallyName: selEv ? selEv.label : undefined,
           }),
         });
@@ -2871,7 +2883,7 @@ function LiveSyncStation({
             onSuccess(
               data.stages.length > 0
                 ? `S'han detectat ${data.stages.length} trams (${data.source === "ai" ? "amb IA" : "amb parser de taules"}).`
-                : "No s'ha trobat cap temps per a aquest pilot. Prova d'enganxar la taula manualment (Pla B) o comprova el nom/dorsal."
+                : "No s'ha trobat cap temps per a aquest pilot. Prova d'enganxar la taula manualment (Pla B) o comprova el nom del pilot."
             );
           }
         }
@@ -2965,8 +2977,6 @@ function LiveSyncStation({
     }
   };
 
-  const selDriver = drivers.find((d) => d.id === Number(selectedDriverId));
-
   return (
     <div className="rounded-2xl bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 p-6 text-white shadow-xl border border-yellow-400/40 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-4">
@@ -3055,11 +3065,6 @@ function LiveSyncStation({
               </option>
             ))}
           </select>
-          {selDriver?.number && (
-            <span className="text-[11px] text-yellow-400 font-bold mt-1 block">
-              Dorsal associat: #{selDriver.number}
-            </span>
-          )}
         </div>
       </div>
 
@@ -3315,32 +3320,31 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
       .map((id) => relations.cars.find((c) => c.id === id)?.label)
       .filter(Boolean);
     const isPauRiera = String(row.name || "").toLowerCase().includes("pau riera");
+    const initials = String(row.name || "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("");
     return (
       <div className="flex items-center gap-3">
         {row.photo_url ? (
           <img src={row.photo_url} alt={row.name} className="h-12 w-12 rounded-full object-cover border" />
         ) : (
-          <div className="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center font-black text-gray-600 text-sm">
-            #{row.number || "—"}
+          <div className="h-12 w-12 rounded-full bg-gray-900 flex items-center justify-center font-black text-yellow-400 text-sm">
+            {initials || "VC"}
           </div>
         )}
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <b className="text-base text-gray-900">
-              {row.name} {row.number ? `#${row.number}` : ""}
-            </b>
-            {row.slug && row.published && (
-              <Link
-                href={`/pilots/${row.slug}`}
-                target="_blank"
-                className="text-[11px] font-bold text-gray-500 hover:text-red-600 transition"
-              >
-                Perfil públic ↗
-              </Link>
-            )}
+            <b className="text-base text-gray-900">{row.name}</b>
           </div>
           <p className="text-xs text-gray-500">
-            {row.role} {ownedLabels.length ? `· ${ownedLabels.join(", ")}` : ""} {row.championship ? `· ${row.championship}` : ""}
+            {row.role}
+            {ownedLabels.length
+              ? ` · ★ ${ownedLabels[0]}${ownedLabels.length > 1 ? `, ${ownedLabels.slice(1).join(", ")}` : ""}`
+              : ""}
+            {row.championship ? ` · ${row.championship}` : ""}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <span
@@ -3588,9 +3592,8 @@ function CmsEditor({
     drivers: [
       ["name", "Nom del pilot / membre", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
-      ["number", "Dorsal", "input"],
       ["role", "Funció (Pilot, Copilot, Responsable Junior Team...)", "input"],
-      ["owned_car_ids", "Vehicles en propietat (pots marcar-ne més d'un)", "multi-cars"],
+      ["owned_car_ids", "Vehicles en propietat (el ★ principal surt a la foto de la carta)", "multi-cars"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],
       ["photo_url", "Fotografia", "image"],
@@ -3782,27 +3785,57 @@ function CmsEditor({
                           ? [Number(form.car_id)]
                           : [];
                       const isChecked = currentIds.includes(carOpt.id);
+                      const isPrimary = isChecked && currentIds[0] === carOpt.id;
                       return (
-                        <label
+                        <div
                           key={carOpt.id}
-                          className="flex cursor-pointer items-center gap-2.5 rounded-md bg-white px-3 py-2 text-xs font-bold text-gray-800 border border-gray-200 hover:border-yellow-400 transition"
+                          className={`flex items-center justify-between gap-2 rounded-md bg-white px-3 py-2 text-xs font-bold text-gray-800 border transition ${
+                            isPrimary
+                              ? "border-yellow-400 ring-1 ring-yellow-300"
+                              : "border-gray-200 hover:border-yellow-400"
+                          }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={(e) => {
-                              const nextIds = e.target.checked
-                                ? Array.from(new Set([...currentIds, carOpt.id]))
-                                : currentIds.filter((id) => id !== carOpt.id);
-                              setForm({
-                                ...form,
-                                owned_car_ids: nextIds,
-                                car_id: nextIds[0] ?? null,
-                              });
-                            }}
-                          />
-                          <span>{carOpt.label}</span>
-                        </label>
+                          <label className="flex flex-1 cursor-pointer items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(e) => {
+                                const nextIds = e.target.checked
+                                  ? Array.from(new Set([...currentIds, carOpt.id]))
+                                  : currentIds.filter((id) => id !== carOpt.id);
+                                setForm({
+                                  ...form,
+                                  owned_car_ids: nextIds,
+                                  car_id: nextIds[0] ?? null,
+                                });
+                              }}
+                            />
+                            <span>{carOpt.label}</span>
+                          </label>
+                          {isPrimary ? (
+                            <span className="shrink-0 rounded bg-yellow-400 px-2 py-0.5 text-[10px] font-black uppercase text-red-800">
+                              ★ Principal
+                            </span>
+                          ) : isChecked ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const reordered = [
+                                  carOpt.id,
+                                  ...currentIds.filter((id) => id !== carOpt.id),
+                                ];
+                                setForm({
+                                  ...form,
+                                  owned_car_ids: reordered,
+                                  car_id: carOpt.id,
+                                });
+                              }}
+                              className="shrink-0 rounded border border-gray-300 bg-gray-100 px-2 py-0.5 text-[10px] font-black uppercase text-gray-700 transition hover:border-yellow-400 hover:bg-yellow-50 hover:text-gray-950"
+                            >
+                              Fer principal
+                            </button>
+                          ) : null}
+                        </div>
                       );
                     })
                   )}

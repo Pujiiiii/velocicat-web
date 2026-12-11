@@ -52,7 +52,7 @@ export default async function Page({ params }: Props) {
   const [{ data: allLive }, { data: r }] = await Promise.all([
     supabase
       .from("live_updates")
-      .select("id,stage,position,category_position,time,gap,message,is_live,created_at,drivers(name,number)")
+      .select("id,stage,position,category_position,time,gap,message,is_live,created_at,drivers(name)")
       .eq("event_id", eventId)
       .order("created_at", { ascending: false })
       .limit(50),
