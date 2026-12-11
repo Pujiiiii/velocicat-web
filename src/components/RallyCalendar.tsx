@@ -221,7 +221,7 @@ export default function RallyCalendar({
   const [viewMonth, setViewMonth] = useState<number>(todayParts.month);
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   const [pickerYear, setPickerYear] = useState<number>(todayParts.year);
-  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
+  const [modalEvent, setModalEvent] = useState<CalendarEvent | null>(null);
 
   // Modal de reserva de vehicle
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -262,26 +262,34 @@ export default function RallyCalendar({
     };
   }, [pickerOpen]);
 
+  // Tancar finestres emergents amb ESC i bloquejar scroll del fons
+  useEffect(() => {
+    if (!modalEvent && !bookingModalOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (bookingModalOpen) {
+        setBookingModalOpen(false);
+      } else if (modalEvent) {
+        setModalEvent(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [modalEvent, bookingModalOpen]);
+
   // Ordenar esdeveniments per data d'inici
   const sortedEvents = useMemo(
     () => [...(events || [])].sort((a, b) => (a.start_date || "").localeCompare(b.start_date || "")),
     [events]
   );
-
-  // Esdeveniments del mes actualment visible
-  const monthEvents = useMemo(
-    () => sortedEvents.filter((ev) => eventOverlapsMonth(ev, viewYear, viewMonth)),
-    [sortedEvents, viewYear, viewMonth]
-  );
-
-  // Esdeveniment actiu (si l'usuari n'ha seleccionat un del mes, aquell; si no, el primer del mes)
-  const activeEvent = useMemo(() => {
-    if (selectedEventId !== null) {
-      const found = monthEvents.find((ev) => ev.id === selectedEventId);
-      if (found) return found;
-    }
-    return monthEvents[0] || null;
-  }, [monthEvents, selectedEventId]);
 
   // Càlcul de les cel·les de la graella mensual (començant en dilluns)
   const calendarDays = useMemo(() => {
@@ -402,23 +410,6 @@ export default function RallyCalendar({
     );
   }, [sortedEvents, pickerYear]);
 
-  // Mesos amb proves per facilitar el salt ràpid si el mes actual està buit
-  const monthsWithEvents = useMemo(() => {
-    const map = new Map<string, { year: number; month: number; count: number }>();
-    for (const ev of sortedEvents) {
-      if (!ev.start_date) continue;
-      const p = parseIsoParts(ev.start_date);
-      const key = `${p.year}-${pad2(p.month + 1)}`;
-      const existing = map.get(key);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        map.set(key, { year: p.year, month: p.month, count: 1 });
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => a.year - b.year || a.month - b.month);
-  }, [sortedEvents]);
-
   const navigateMonth = (delta: number) => {
     let nextM = viewMonth + delta;
     let nextY = viewYear;
@@ -431,15 +422,14 @@ export default function RallyCalendar({
     }
     setViewYear(nextY);
     setViewMonth(nextM);
-    setSelectedEventId(null);
   };
 
-  const jumpToMonth = (year: number, month: number, focusEventId?: number) => {
+  const jumpToMonth = (year: number, month: number, openEvent?: CalendarEvent) => {
     setViewYear(year);
     setViewMonth(month);
     setPickerYear(year);
     setPickerOpen(false);
-    setSelectedEventId(focusEventId ?? null);
+    if (openEvent) setModalEvent(openEvent);
   };
 
   const openBookingModal = (ev: CalendarEvent, car: CalendarCar) => {
@@ -501,12 +491,12 @@ export default function RallyCalendar({
     }
   };
 
-  // Vehicles assignats a l'esdeveniment seleccionat
-  const activeEventCars = useMemo(() => {
-    if (!activeEvent || !cars.length) return [];
-    const assigned = (activeEvent.assigned_cars || []).map((id) => String(id));
+  // Vehicles assignats a l'esdeveniment obert a la finestra emergent
+  const modalEventCars = useMemo(() => {
+    if (!modalEvent || !cars.length) return [];
+    const assigned = (modalEvent.assigned_cars || []).map((id) => String(id));
     return cars.filter((c) => assigned.includes(String(c.id)));
-  }, [activeEvent, cars]);
+  }, [modalEvent, cars]);
 
   const content = (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -727,7 +717,7 @@ export default function RallyCalendar({
 
                 const { event: ev, days, span, continuesLeft, continuesRight } = slot;
                 const meta = getEventTypeMeta(ev.event_type);
-                const isSelected = activeEvent?.id === ev.id;
+                const isSelected = modalEvent?.id === ev.id;
                 const isPast = (ev.end_date || ev.start_date) < todayIso;
                 const hasCurrentMonthDay = days.some((d) => d.isCurrentMonth);
                 const targetDay = days.find((d) => d.isCurrentMonth) || days[0];
@@ -774,9 +764,9 @@ export default function RallyCalendar({
                       type="button"
                       onClick={() => {
                         if (!hasCurrentMonthDay) {
-                          jumpToMonth(targetDay.year, targetDay.month, ev.id);
+                          jumpToMonth(targetDay.year, targetDay.month, ev);
                         } else {
-                          setSelectedEventId(ev.id);
+                          setModalEvent(ev);
                         }
                       }}
                       title={`${ev.name.trim()} (${meta.label})`}
@@ -841,233 +831,300 @@ export default function RallyCalendar({
             </span>
           </div>
           <span className="text-[11px] font-semibold text-gray-500">
-            Fes clic sobre una prova per consultar els vehicles disponibles i reservar.
+            Fes clic sobre una prova del calendari per veure&apos;n la informació i els serveis disponibles.
           </span>
         </div>
       </div>
 
-      {/* PANELL DE DETALL I RESERVES DE LA PROVA SELECCIONADA */}
-      <div className="mt-8">
-        {monthEvents.length > 1 && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-black uppercase text-gray-500 mr-1">
-              Proves de {MONTHS_CA[viewMonth]}:
-            </span>
-            {monthEvents.map((ev) => {
-              const isSelected = activeEvent?.id === ev.id;
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => setSelectedEventId(ev.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-black uppercase transition ${
-                    isSelected
-                      ? "bg-gray-950 text-yellow-400 shadow"
-                      : "bg-white border border-gray-300 text-gray-700 hover:border-gray-900"
-                  }`}
-                >
-                  {ev.name.trim()}
-                </button>
-              );
-            })}
-          </div>
-        )}
+      {/* FINESTRA EMERGENT INTERACTIVA DE DETALL I SERVEIS DE L'ESDEVENIMENT */}
+      {modalEvent && !bookingModalOpen && (() => {
+        const meta = getEventTypeMeta(modalEvent.event_type);
+        const isPastEvent = (modalEvent.end_date || modalEvent.start_date) < todayIso;
+        const dateRange =
+          modalEvent.end_date && modalEvent.end_date !== modalEvent.start_date
+            ? `${formatDateCa(modalEvent.start_date)} — ${formatDateCa(modalEvent.end_date)}`
+            : formatDateCa(modalEvent.start_date);
+        const eventNameClean = modalEvent.name.trim();
+        const assistanceContactUrl = `/contacte?motiu=${encodeURIComponent(
+          "Assistència a particular"
+        )}&missatge=${encodeURIComponent(
+          `Hola! Voldria sol·licitar informació sobre el servei d'assistència a vehicle particular per a la prova "${eventNameClean}" (${dateRange}).`
+        )}`;
+        const moreInfoContactUrl = `/contacte?motiu=${encodeURIComponent(
+          "Altres"
+        )}&missatge=${encodeURIComponent(
+          `Hola! Voldria demanar més informació sobre la prova "${eventNameClean}" (${dateRange}).`
+        )}`;
+        const reserveInquiryContactUrl = `/contacte?motiu=${encodeURIComponent(
+          "Reserva vehicle"
+        )}&missatge=${encodeURIComponent(
+          `Hola! Voldria consultar la disponibilitat de cessió de vehicle per a la prova "${eventNameClean}" (${dateRange}).`
+        )}`;
 
-        {activeEvent ? (
-          <div className="overflow-hidden rounded-2xl border-t-8 border-gray-950 bg-white shadow-xl">
-            <div className="flex flex-col justify-between gap-4 bg-gray-950 p-6 text-white md:flex-row md:items-center md:p-8">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded px-2.5 py-1 text-xs font-black uppercase ${
-                      getEventTypeMeta(activeEvent.event_type).badgeClass
-                    }`}
-                  >
-                    {getEventTypeMeta(activeEvent.event_type).label}
+        return (
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setModalEvent(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="calendar-event-dialog-title"
+              className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-t-8 border-yellow-400 bg-white shadow-2xl"
+            >
+              {/* CAPÇALERA DE LA PROVA */}
+              <div className="relative bg-gray-950 px-6 py-5 text-white sm:px-8 sm:py-6">
+                <button
+                  type="button"
+                  aria-label="Tancar finestra de l'esdeveniment"
+                  onClick={() => setModalEvent(null)}
+                  className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-base font-black text-gray-300 transition hover:bg-red-600 hover:text-white"
+                >
+                  ✕
+                </button>
+
+                <div className="flex flex-wrap items-center gap-2 pr-12">
+                  <span className={`rounded px-2.5 py-1 text-xs font-black uppercase ${meta.badgeClass}`}>
+                    {meta.label}
                   </span>
-                  {(activeEvent.end_date || activeEvent.start_date) < todayIso && (
+                  {isPastEvent && (
                     <span className="rounded bg-gray-700 px-2.5 py-1 text-xs font-black uppercase text-gray-200">
                       Prova disputada
                     </span>
                   )}
-                  {activeEvent.championship && (
+                  {modalEvent.championship && (
                     <span className="rounded bg-white/10 px-2.5 py-1 text-xs font-bold uppercase text-gray-300">
-                      {activeEvent.championship}
+                      {modalEvent.championship}
                     </span>
                   )}
                 </div>
-                <h3 className="mt-3 text-2xl font-black uppercase italic text-yellow-400 sm:text-3xl">
-                  {activeEvent.name.trim()}
+
+                <h3
+                  id="calendar-event-dialog-title"
+                  className="mt-3 pr-10 font-display text-2xl font-black uppercase italic leading-tight text-yellow-400 sm:text-3xl"
+                >
+                  {eventNameClean}
                 </h3>
-                <p className="mt-1.5 text-sm font-semibold text-gray-300">
-                  {formatDateCa(activeEvent.start_date)}
-                  {activeEvent.end_date && activeEvent.end_date !== activeEvent.start_date
-                    ? ` — ${formatDateCa(activeEvent.end_date)}`
-                    : ""}
-                  {activeEvent.location ? ` · ${activeEvent.location}` : ""}
-                </p>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-300">
+                  <p className="font-semibold">
+                    📅 {dateRange}
+                    {modalEvent.location ? ` · 📍 ${modalEvent.location}` : ""}
+                  </p>
+                  <Link
+                    href={`/rallys/${modalEvent.id}`}
+                    className="text-xs font-black uppercase tracking-wide text-yellow-400 hover:underline"
+                  >
+                    Veure fitxa completa i resultats &rarr;
+                  </Link>
+                </div>
               </div>
 
-              <Link
-                href={`/rallys/${activeEvent.id}`}
-                className="inline-flex items-center justify-center rounded-xl bg-yellow-400 px-5 py-3 text-sm font-black uppercase text-red-700 shadow transition hover:bg-yellow-300 shrink-0"
-              >
-                Veure fitxa de la prova &rarr;
-              </Link>
-            </div>
+              {/* COS SCROLLABLE: SERVEIS DISPONIBLES */}
+              <div className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[.2em] text-red-600">
+                    Serveis VelociCAT per a aquesta prova
+                  </p>
+                  <h4 className="mt-1 font-display text-xl font-black uppercase italic text-gray-950">
+                    Què oferim en aquest esdeveniment?
+                  </h4>
+                </div>
 
-            {cars.length > 0 && (
-              <div className="p-6 md:p-8">
-                <h4 className="mb-5 text-sm font-black uppercase tracking-wider text-gray-700">
-                  Vehicles assignats per a aquesta prova
-                </h4>
-
-                {activeEventCars.length === 0 ? (
-                  <div className="rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-6 text-center">
-                    <p className="font-bold uppercase text-gray-500">
-                      De moment no s&apos;ha assignat cap vehicle de la flota per a aquesta prova.
-                    </p>
+                {/* SERVEI 1: CESSIÓ DEL VEHICLE */}
+                <div className="rounded-2xl border-2 border-gray-200 bg-white p-5 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src="/images/icons/icon-car.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="h-7 w-9 shrink-0 object-contain"
+                      />
+                      <div>
+                        <h5 className="font-display text-base font-black uppercase text-gray-950">
+                          Cessió del vehicle de competició
+                        </h5>
+                        <p className="text-xs font-medium text-gray-500">
+                          Vehicle preparat amb servei d&apos;assistència tècnica i mecànica sempre inclòs.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {activeEventCars.map((car) => {
-                      const eventType = activeEvent.event_type || "rally";
-                      const isPast = (activeEvent.end_date || activeEvent.start_date) < todayIso;
-                      const isBooked = bookings.some(
-                        (b) => String(b.event_id) === String(activeEvent.id) && String(b.car_id) === String(car.id)
-                      );
-                      const isMaintenance = car.status === "manteniment";
-                      const isPrivate = car.ownership === "particular";
-                      const isRentable =
-                        eventType === "rally"
-                          ? car.rentable_rally ?? true
-                          : car.rentable_sprint ?? false;
-                      const rentalRate = eventType === "rally" ? car.daily_rate : car.sprint_rate;
-                      const isAvailable = !isPast && !isBooked && !isMaintenance && !isPrivate && isRentable;
 
-                      return (
-                        <div
-                          key={car.id}
-                          className={`flex flex-col rounded-xl border-2 p-4 transition-all ${
-                            isAvailable
-                              ? "border-gray-200 bg-white shadow-sm hover:border-yellow-400"
-                              : "border-gray-200 bg-gray-50 opacity-85"
-                          }`}
+                  {modalEventCars.length === 0 ? (
+                    <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 sm:flex-row sm:items-center">
+                      <p className="text-xs font-semibold text-gray-600">
+                        {isPastEvent
+                          ? "Aquesta prova ja s'ha disputat. Pots consultar els resultats a la fitxa de la cursa."
+                          : "De moment no hi ha vehicles assignats automàticament a aquesta prova. Consulta'ns disponibilitat per a la cessió."}
+                      </p>
+                      {!isPastEvent && (
+                        <Link
+                          href={reserveInquiryContactUrl}
+                          className="shrink-0 rounded-lg bg-yellow-400 px-4 py-2 text-xs font-black uppercase text-red-700 shadow-xs transition hover:bg-yellow-300"
                         >
-                          <div className="mb-4 flex items-center gap-4">
-                            {car.photos && car.photos.length > 0 ? (
-                              <img
-                                src={car.photos[0]}
-                                alt={car.model}
-                                loading="lazy"
-                                decoding="async"
-                                className="h-20 w-20 rounded-lg object-cover shadow-sm"
-                              />
-                            ) : (
-                              <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-gray-200 text-xs font-bold text-gray-400">
-                                Sense foto
-                              </div>
-                            )}
-                            <div>
-                              {car.model.toLowerCase().includes("focus") ? (
-                                <Link
-                                  href="/junior-racing-team/ford-focus"
-                                  className="font-black uppercase italic leading-tight text-gray-900 hover:text-red-600 transition"
-                                >
-                                  {car.model}
-                                </Link>
+                          Consultar disponibilitat &rarr;
+                        </Link>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      {modalEventCars.map((car) => {
+                        const eventType = modalEvent.event_type || "rally";
+                        const isBooked = bookings.some(
+                          (b) =>
+                            String(b.event_id) === String(modalEvent.id) &&
+                            String(b.car_id) === String(car.id)
+                        );
+                        const isMaintenance = car.status === "manteniment";
+                        const isPrivate = car.ownership === "particular";
+                        const isRentable =
+                          eventType === "rally"
+                            ? car.rentable_rally ?? true
+                            : car.rentable_sprint ?? false;
+                        const rentalRate = eventType === "rally" ? car.daily_rate : car.sprint_rate;
+                        const isAvailable =
+                          !isPastEvent && !isBooked && !isMaintenance && !isPrivate && isRentable;
+
+                        return (
+                          <div
+                            key={car.id}
+                            className={`flex flex-col rounded-xl border-2 p-3.5 transition ${
+                              isAvailable
+                                ? "border-gray-200 bg-white hover:border-yellow-400"
+                                : "border-gray-200 bg-gray-50 opacity-85"
+                            }`}
+                          >
+                            <div className="mb-3 flex items-center gap-3">
+                              {car.photos && car.photos.length > 0 ? (
+                                <img
+                                  src={car.photos[0]}
+                                  alt={car.model}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-xs"
+                                />
                               ) : (
-                                <h5 className="font-black uppercase italic leading-tight text-gray-900">
-                                  {car.model}
-                                </h5>
+                                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-[10px] font-bold text-gray-500">
+                                  Sense foto
+                                </div>
                               )}
-                              <div className="mt-1 flex flex-col items-start gap-1">
-                                {car.fia_group && (
-                                  <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                                    {car.fia_group}
-                                  </span>
-                                )}
-                                {isPrivate ? (
-                                  <span className="text-xs font-bold text-gray-500">
-                                    Vehicle particular · no disponible en cessió
-                                  </span>
-                                ) : isRentable ? (
-                                  <span className="text-sm font-black text-gray-800">
-                                    {rentalRate ?? 0}€ / cursa (assistència inclosa)
-                                  </span>
+                              <div className="min-w-0">
+                                {car.model.toLowerCase().includes("focus") ? (
+                                  <Link
+                                    href="/junior-racing-team/ford-focus"
+                                    className="block truncate font-black uppercase italic leading-tight text-gray-950 transition hover:text-red-600"
+                                  >
+                                    {car.model}
+                                  </Link>
                                 ) : (
-                                  <span className="text-xs font-bold text-red-700">
-                                    No disponible per aquesta modalitat
-                                  </span>
+                                  <p className="truncate font-black uppercase italic leading-tight text-gray-950">
+                                    {car.model}
+                                  </p>
                                 )}
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                  {car.fia_group && (
+                                    <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                                      {car.fia_group}
+                                    </span>
+                                  )}
+                                  {!isPrivate && isRentable && (
+                                    <span className="text-xs font-black text-gray-800">
+                                      {rentalRate ?? 0} € / cursa
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
-                          </div>
 
-                          <div className="mt-auto">
-                            {isAvailable ? (
-                              <button
-                                type="button"
-                                onClick={() => openBookingModal(activeEvent, car)}
-                                className="w-full rounded-lg bg-yellow-400 py-3 font-black uppercase text-red-700 shadow transition hover:bg-yellow-500"
-                              >
-                                Sol·licitar Reserva
-                              </button>
-                            ) : isPast ? (
-                              <Link
-                                href={`/rallys/${activeEvent.id}`}
-                                className="block w-full rounded-lg bg-gray-200 py-2.5 text-center text-xs font-black uppercase text-gray-700 hover:bg-gray-300 transition"
-                              >
-                                Veure resultats de la prova
-                              </Link>
-                            ) : isPrivate ? (
-                              <div className="w-full rounded-lg bg-gray-200 py-2.5 text-center text-xs font-bold uppercase text-gray-600">
-                                Vehicle particular · només participació
-                              </div>
-                            ) : isMaintenance ? (
-                              <div className="w-full rounded-lg bg-gray-300 py-2.5 text-center text-xs font-bold uppercase text-gray-700">
-                                En manteniment
-                              </div>
-                            ) : (
-                              <div className="w-full rounded-lg bg-red-100 py-2.5 text-center text-xs font-bold uppercase text-red-800">
-                                {isBooked ? "Vehicle reservat" : "No disponible per aquesta modalitat"}
-                              </div>
-                            )}
+                            <div className="mt-auto">
+                              {isAvailable ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openBookingModal(modalEvent, car)}
+                                  className="w-full rounded-lg bg-yellow-400 py-2.5 text-xs font-black uppercase text-red-700 shadow-xs transition hover:bg-yellow-300"
+                                >
+                                  Sol·licitar reserva &rarr;
+                                </button>
+                              ) : isPastEvent ? (
+                                <Link
+                                  href={`/rallys/${modalEvent.id}`}
+                                  className="block w-full rounded-lg bg-gray-200 py-2 text-center text-xs font-black uppercase text-gray-700 transition hover:bg-gray-300"
+                                >
+                                  Veure resultats
+                                </Link>
+                              ) : isPrivate ? (
+                                <div className="w-full rounded-lg bg-gray-200 py-2 text-center text-[11px] font-bold uppercase text-gray-600">
+                                  Vehicle particular · només participació
+                                </div>
+                              ) : isMaintenance ? (
+                                <div className="w-full rounded-lg bg-gray-300 py-2 text-center text-[11px] font-bold uppercase text-gray-700">
+                                  En manteniment
+                                </div>
+                              ) : (
+                                <div className="w-full rounded-lg bg-red-100 py-2 text-center text-[11px] font-bold uppercase text-red-800">
+                                  {isBooked ? "Vehicle reservat" : "No disponible per aquesta modalitat"}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SERVEI 2: ASSISTÈNCIA A PARTICULAR */}
+                <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border-2 border-gray-200 bg-gray-50 p-5 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3">
+                    <img
+                      src="/images/icons/icon-tools.png"
+                      alt=""
+                      aria-hidden="true"
+                      className="mt-0.5 h-8 w-8 shrink-0 object-contain"
+                    />
+                    <div>
+                      <h5 className="font-display text-base font-black uppercase text-gray-950">
+                        Assistència tècnica a particular
+                      </h5>
+                      <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
+                        Competeixes amb el teu propi vehicle? Oferim estructura de parc d&apos;assistència i suport mecànic integral durant tota la prova.
+                      </p>
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-2xl border-2 border-dashed border-gray-300 bg-white p-8 text-center">
-            <p className="text-lg font-black uppercase italic text-gray-800">
-              Cap prova registrada al {MONTHS_CA[viewMonth].toLowerCase()} de {viewYear}
-            </p>
-            <p className="mt-1 text-sm text-gray-500">
-              Utilitza les fletxes o el selector del mes per explorar la temporada.
-            </p>
-            {monthsWithEvents.length > 0 && (
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                <span className="text-xs font-black uppercase text-gray-500 mr-1">Mesos amb proves:</span>
-                {monthsWithEvents.slice(-6).map((m) => (
-                  <button
-                    key={`${m.year}-${m.month}`}
-                    type="button"
-                    onClick={() => jumpToMonth(m.year, m.month)}
-                    className="rounded-lg bg-gray-950 px-3 py-1.5 text-xs font-black uppercase text-yellow-400 transition hover:bg-red-600 hover:text-white"
+                  <Link
+                    href={assistanceContactUrl}
+                    className="w-full shrink-0 rounded-xl bg-gray-950 px-5 py-3 text-center text-xs font-black uppercase text-yellow-400 shadow-xs transition hover:bg-red-600 hover:text-white sm:w-auto"
                   >
-                    {MONTHS_SHORT_CA[m.month]} {m.year} ({m.count})
-                  </button>
-                ))}
+                    Sol·licitar assistència &rarr;
+                  </Link>
+                </div>
               </div>
-            )}
+
+              {/* PEU DE LA FINESTRA: DEMANAR MÉS INFO + BOTÓ TANCAR */}
+              <div className="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <button
+                  type="button"
+                  onClick={() => setModalEvent(null)}
+                  className="rounded-xl border-2 border-gray-300 bg-white px-5 py-2.5 text-xs font-black uppercase text-gray-800 transition hover:border-gray-950 hover:text-gray-950"
+                >
+                  Tancar
+                </button>
+                <Link
+                  href={moreInfoContactUrl}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-2.5 text-xs font-black uppercase text-white shadow transition hover:bg-red-700"
+                >
+                  <span>Demanar més informació</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </Link>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* MODAL DE SOL·LICITUD DE RESERVA */}
       {bookingModalOpen && bookingEvent && bookingCar && (
@@ -1091,11 +1148,18 @@ export default function RallyCalendar({
             >
               ✕
             </button>
+            <button
+              type="button"
+              onClick={() => setBookingModalOpen(false)}
+              className="mb-3 inline-flex items-center gap-1 text-xs font-black uppercase text-gray-500 transition hover:text-red-600"
+            >
+              &larr; Tornar a la prova
+            </button>
             <h3
               id="calendar-booking-dialog-title"
               className="mb-2 text-2xl font-black uppercase italic text-gray-900"
             >
-              Sol·licitud de Reserva
+              Sol·licitud de Cessió
             </h3>
             <p className="mb-5 text-sm font-medium text-gray-600">
               Estàs a punt de sol·licitar el <span className="font-bold text-gray-900">{bookingCar.model}</span> per al{" "}
@@ -1132,6 +1196,7 @@ export default function RallyCalendar({
                   type="button"
                   onClick={() => {
                     setBookingModalOpen(false);
+                    setModalEvent(null);
                     router.refresh();
                   }}
                   className="mt-5 w-full rounded bg-gray-900 py-3 font-black uppercase text-white transition-colors hover:bg-yellow-400 hover:text-red-700"

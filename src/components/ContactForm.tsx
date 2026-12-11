@@ -12,10 +12,17 @@ import {
 export { CONTACT_SUBJECTS };
 export type { ContactSubject };
 
-export function ContactFormFields({ initialSubject }: { initialSubject?: ContactSubject }) {
+export function ContactFormFields({
+  initialSubject,
+  initialMessage,
+}: {
+  initialSubject?: ContactSubject;
+  initialMessage?: string;
+}) {
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [subject, setSubject] = useState<string>(initialSubject || CONTACT_SUBJECTS[0]);
+  const [message, setMessage] = useState<string>(initialMessage || "");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
 
@@ -59,6 +66,7 @@ export function ContactFormFields({ initialSubject }: { initialSubject?: Contact
 
       setState("success");
       form.reset();
+      setMessage("");
       setPrivacyAccepted(false);
       setMarketingOptIn(false);
     } catch {
@@ -211,6 +219,8 @@ export function ContactFormFields({ initialSubject }: { initialSubject?: Contact
           required
           minLength={10}
           maxLength={4000}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
           placeholder="Explica'ns en què et podem ajudar..."
           rows={5}
           className={fieldClass + " resize-y"}
@@ -248,8 +258,21 @@ export function ContactFormFields({ initialSubject }: { initialSubject?: Contact
   );
 }
 
-export default function ContactForm({ initialSubject }: { initialSubject?: ContactSubject }) {
+export default function ContactForm({
+  initialSubject,
+  initialMessage,
+}: {
+  initialSubject?: ContactSubject;
+  initialMessage?: string;
+}) {
   const searchParams = useSearchParams();
   const resolvedSubject = resolveContactSubject(searchParams.get("motiu")) || initialSubject;
-  return <ContactFormFields key={resolvedSubject || "default"} initialSubject={resolvedSubject} />;
+  const rawMessage = searchParams.get("missatge")?.trim().slice(0, 1000) || initialMessage || "";
+  return (
+    <ContactFormFields
+      key={`${resolvedSubject || "default"}::${rawMessage}`}
+      initialSubject={resolvedSubject}
+      initialMessage={rawMessage}
+    />
+  );
 }

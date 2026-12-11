@@ -34,7 +34,7 @@ export default async function Page() {
             Calendari de <span className="text-red-600">rallys</span>
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-gray-300">
-            Navega mes a mes o selecciona directament el mes i l&apos;any per descobrir totes les proves de la temporada, consultar resultats o reservar un vehicle.
+            Navega mes a mes o selecciona directament el mes i l&apos;any i fes clic sobre qualsevol prova per consultar-ne els detalls, els serveis disponibles o sol·licitar informació.
           </p>
         </div>
       </section>
