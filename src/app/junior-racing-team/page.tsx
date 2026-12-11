@@ -103,14 +103,14 @@ export default function JuniorRacingTeamPage() {
             </p>
           </Reveal>
 
-          {/* Centre: Targeta PAU RIERA */}
-          <Reveal variant="scale" delay={120} className="mx-auto w-full max-w-[330px]">
-            <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-900 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-              <div className="relative aspect-[5/4] w-full bg-gradient-to-br from-gray-800 via-gray-900 to-black">
+          {/* Centre: Targeta PAU RIERA (imatge sencera en vertical sense retallar) */}
+          <Reveal variant="scale" delay={120} className="mx-auto w-full max-w-[300px]">
+            <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-950 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+              <div className="relative w-full bg-gray-950">
                 <img
                   src={pauPhoto}
                   alt="Pau Riera - Responsable del Junior Team"
-                  className="h-full w-full object-cover object-top"
+                  className="block h-auto w-full"
                 />
               </div>
 

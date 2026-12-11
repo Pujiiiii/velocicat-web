@@ -61,10 +61,10 @@ export default function ExperienciaJuniorPage() {
             Com funciona el programa
           </p>
           <h2 className="mt-2 text-3xl font-black uppercase italic text-gray-950 sm:text-4xl">
-            En què consisteix aquesta experiència?
+            En què consisteix l&apos;experiència Promoció Junior Team?
           </h2>
           <p className="mt-4 text-base leading-relaxed text-gray-700">
-            T&apos;acompanyem des de la preparació prèvia fins a l&apos;arribada al parc tancat perquè només t&apos;hagis de centrar en aprendre, gaudir del crono i créixer com a pilot.
+            Ets jove, vols iniciar-te en el món dels rallys amb pocs recursos i no saps com fer-ho? Nosaltres t&apos;ajudem!
           </p>
         </Reveal>
 
@@ -72,23 +72,24 @@ export default function ExperienciaJuniorPage() {
           {[
             {
               step: "01",
-              title: "Assessorament i iniciació pas a pas",
-              desc: "T'orientem amb tots els tràmits de llicència, inscripció sota l'escuderia, verificacions administratives i tècniques, notes i funcionament d'una prova oficial.",
+              title: "Prova de selecció",
+              desc: "Presenta't a la nostra prova de selecció per formar part d'una experiència en un circuit privat amb un cotxe de competició i amb un pilot professional com a instructor.",
             },
             {
               step: "02",
-              title: "Vehicle preparat i segur",
-              desc: "Competeixes amb el nostre Ford Focus de competició revisat al detall sota normativa vigent, ideal per aprendre a treure el màxim rendiment amb fiabilitat.",
+              title: "Selecció",
+              desc: "Un cop finalitzada la prova de selecció i has estat el més ràpid i esportiu, adquireixes l'oportunitat de córrer una temporada del campionat de promoció de rally amb un cotxe preparat i un equip d'assistència a un preu MOLT competitiu.",
             },
             {
               step: "03",
-              title: "Assistència tècnica i mecànica inclosa",
-              desc: "L'equip de mecànics i el responsable del Junior Team (Pau Riera) t'acompanyen al parc d'assistència durant tota la jornada per cuidar el cotxe i resoldre qualsevol imprevist.",
+              title: "Temporada de rallys",
+              desc: "Fes-te al volant d'un Ford Focus 1.6 preparat per a rally per competir en el Campionat de Catalunya de Promoció amb tres proves d'asfalt i tres de terra i amb un equip d'assistència que et dona suport en totes elles.",
+              highlight: "Tot això amb un preu fix de 600 € per carrera.",
             },
             {
               step: "04",
-              title: "Seguiment i evolució esportiva",
-              desc: "Anàlisi de sensacions, consells de pilotatge entre trams i una base sòlida per fer el salt progressiu a rally-sprints, pujades en costa i la Promoció de Focus.",
+              title: "ANIMA'T!!!",
+              desc: "Anima't a participar en aquesta divertida experiència en la que provaràs un cotxe de carreres i rebràs coneixements de conducció d'un vertader pilot de carreres. Intenta-ho i et podràs convertir en un vertader pilot de carreres!!",
             },
           ].map((item, idx) => (
             <Reveal key={item.step} variant="up" delay={idx * 100}>
@@ -100,6 +101,11 @@ export default function ExperienciaJuniorPage() {
                   {item.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-gray-600">{item.desc}</p>
+                {item.highlight && (
+                  <p className="mt-3 inline-block rounded-lg bg-yellow-400/25 px-3 py-1.5 text-sm font-black text-gray-950">
+                    {item.highlight}
+                  </p>
+                )}
               </div>
             </Reveal>
           ))}
@@ -115,9 +121,6 @@ export default function ExperienciaJuniorPage() {
               <h3 className="mt-2 text-2xl font-black uppercase italic sm:text-3xl">
                 Demana informació sobre Junior Team Promoció
               </h3>
-              <p className="mt-2 text-sm text-gray-300">
-                Explica&apos;ns quines proves t&apos;agradaria fer i t&apos;enviarem totes les condicions sense compromís.
-              </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
               <Link
