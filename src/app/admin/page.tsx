@@ -2708,6 +2708,28 @@ function LiveSyncStation({
   const [autoPublish, setAutoPublish] = useState(false);
   const [countdown, setCountdown] = useState(120);
   const [importing, setImporting] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const wasManualCancelRef = useRef(false);
+
+  const cancelExtraction = useCallback(() => {
+    wasManualCancelRef.current = true;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+    setAutoSync(false);
+  }, []);
+
+  const discardDetectedStages = useCallback(() => {
+    setDetectedStages([]);
+    setSelectedStages({});
+    setExtractSource("");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const matchesLiveStage = useCallback(
     (r: Row, stageName: string) =>
@@ -2781,6 +2803,13 @@ function LiveSyncStation({
         return;
       }
 
+      // Cancel·lar qualsevol anàlisi prèvia abans d'iniciar-ne una de nova
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      wasManualCancelRef.current = false;
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
+
       setLoading(true);
       try {
         const {
@@ -2793,6 +2822,7 @@ function LiveSyncStation({
 
         const res = await fetch("/api/extract-rally-times", {
           method: "POST",
+          signal: controller.signal,
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${session.access_token}`,
@@ -2805,9 +2835,10 @@ function LiveSyncStation({
             rallyName: selEv ? selEv.label : undefined,
           }),
         });
+        clearTimeout(timeoutId);
 
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error || "Error connectant amb la web de temps.");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || `Error del servidor (HTTP ${res.status}) connectant amb la web de temps.`);
 
         if (Array.isArray(data.stages)) {
           setDetectedStages(data.stages);
@@ -2838,13 +2869,28 @@ function LiveSyncStation({
             onRefresh();
           } else if (!isAuto) {
             onSuccess(
-              `S'han detectat ${data.stages.length} trams (${data.source === "ai" ? "amb IA" : "amb parser de taules"}).`
+              data.stages.length > 0
+                ? `S'han detectat ${data.stages.length} trams (${data.source === "ai" ? "amb IA" : "amb parser de taules"}).`
+                : "No s'ha trobat cap temps per a aquest pilot. Prova d'enganxar la taula manualment (Pla B) o comprova el nom/dorsal."
             );
           }
         }
       } catch (err: any) {
-        if (!isAuto) onError(err.message || "Error analitzant els temps.");
+        clearTimeout(timeoutId);
+        if (err?.name === "AbortError") {
+          if (wasManualCancelRef.current) {
+            onSuccess("Anàlisi de temps cancel·lada.");
+          } else if (!isAuto) {
+            onError("L'anàlisi ha trigat massa (més de 25 s) i s'ha aturat. Prova el Pla B (enganxar taula/text).");
+          }
+        } else if (!isAuto) {
+          onError(err?.message || "Error analitzant els temps.");
+        }
       } finally {
+        clearTimeout(timeoutId);
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setLoading(false);
       }
     },
@@ -2910,6 +2956,7 @@ function LiveSyncStation({
     try {
       const count = await upsertStagesToSupabase(toImport);
       onSuccess(`S'han publicat ${count} trams correctament al Rally LIVE!`);
+      discardDetectedStages();
       onRefresh();
     } catch (err: any) {
       onError("Error important els trams: " + (err?.message || "Error desconegut"));
@@ -2925,10 +2972,14 @@ function LiveSyncStation({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-3 w-3 items-center justify-center">
-              <span className="h-2.5 w-2.5 animate-ping rounded-full bg-red-500 opacity-75" />
-              <span className="relative h-2 w-2 rounded-full bg-red-600" />
-            </span>
+            {loading || autoSync || liveRows.some((r) => r.is_live) ? (
+              <span className="flex h-3 w-3 items-center justify-center">
+                <span className="h-2.5 w-2.5 animate-ping rounded-full bg-red-500 opacity-75" />
+                <span className="relative h-2 w-2 rounded-full bg-red-600" />
+              </span>
+            ) : (
+              <span className="h-2.5 w-2.5 rounded-full bg-gray-500" />
+            )}
             <span className="text-xs font-black uppercase tracking-wider text-yellow-400">
               Sincronitzador Automàtic de Temps
             </span>
@@ -3048,15 +3099,34 @@ function LiveSyncStation({
                 className="flex-1 rounded-lg bg-gray-900 border border-gray-700 px-4 py-2.5 text-sm text-white focus:border-yellow-400 focus:outline-none"
               />
               {timingUrl && (
-                <a
-                  href={timingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg bg-gray-800 px-3 py-2.5 text-xs font-bold text-gray-300 hover:text-white hover:bg-gray-700 transition"
-                  title="Obrir enllaç en una pestanya nova"
-                >
-                  ↗ Obrir
-                </a>
+                <>
+                  <a
+                    href={timingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg bg-gray-800 px-3 py-2.5 text-xs font-bold text-gray-300 hover:text-white hover:bg-gray-700 transition"
+                    title="Obrir enllaç en una pestanya nova"
+                  >
+                    ↗ Obrir
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimingUrl("");
+                      if (selectedEventId !== "") {
+                        try {
+                          localStorage.removeItem("velocicat_live_url_" + selectedEventId);
+                        } catch {
+                          // Ignore
+                        }
+                      }
+                    }}
+                    className="rounded-lg bg-gray-800 px-3 py-2.5 text-xs font-bold text-gray-300 hover:bg-red-600 hover:text-white transition"
+                    title="Netejar URL"
+                  >
+                    ✕
+                  </button>
+                </>
               )}
             </div>
             <p className="text-[11px] text-gray-400">
@@ -3079,26 +3149,38 @@ function LiveSyncStation({
         )}
       </div>
 
-      {/* BOTÓ D'ACCSIÓ PRINCIPAL */}
+      {/* BOTÓ D'ACCIÓ PRINCIPAL + CANCEL·LAR */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => extractTimes(false)}
-          className="rounded-lg bg-yellow-400 px-6 py-2.5 font-black uppercase text-gray-950 hover:bg-yellow-500 transition shadow-lg hover:-translate-y-0.5 disabled:opacity-50 flex items-center gap-2"
-        >
-          {loading ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-950 border-t-transparent" />
-              <span>Analitzant i extreient temps...</span>
-            </>
-          ) : (
-            <>
-              <span>🔍</span>
-              <span>Analitzar i extreure temps ara</span>
-            </>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => extractTimes(false)}
+            className="rounded-lg bg-yellow-400 px-6 py-2.5 font-black uppercase text-gray-950 hover:bg-yellow-500 transition shadow-lg hover:-translate-y-0.5 disabled:opacity-50 flex items-center gap-2"
+          >
+            {loading ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-950 border-t-transparent" />
+                <span>Analitzant i extreient temps...</span>
+              </>
+            ) : (
+              <>
+                <span>🔍</span>
+                <span>Analitzar i extreure temps ara</span>
+              </>
+            )}
+          </button>
+
+          {loading && (
+            <button
+              type="button"
+              onClick={cancelExtraction}
+              className="rounded-lg border border-red-500/60 bg-red-600 px-4 py-2.5 text-xs font-black uppercase text-white shadow transition hover:bg-red-700"
+            >
+              ✕ Cancel·lar anàlisi
+            </button>
           )}
-        </button>
+        </div>
 
         {extractSource && (
           <span className="text-xs font-medium text-gray-400">
@@ -3120,14 +3202,24 @@ function LiveSyncStation({
               </p>
             </div>
 
-            <button
-              type="button"
-              disabled={importing}
-              onClick={importStages}
-              className="rounded-lg bg-green-500 px-5 py-2 text-xs font-black uppercase text-gray-950 hover:bg-green-400 transition shadow disabled:opacity-50"
-            >
-              {importing ? "Publicant..." : `📥 Publicar al Rally LIVE (${Object.values(selectedStages).filter(Boolean).length})`}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={importing}
+                onClick={discardDetectedStages}
+                className="rounded-lg border border-gray-700 bg-gray-800 px-4 py-2 text-xs font-black uppercase text-gray-300 transition hover:bg-red-600 hover:border-red-600 hover:text-white disabled:opacity-50"
+              >
+                ✕ Cancel·lar
+              </button>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={importStages}
+                className="rounded-lg bg-green-500 px-5 py-2 text-xs font-black uppercase text-gray-950 hover:bg-green-400 transition shadow disabled:opacity-50"
+              >
+                {importing ? "Publicant..." : `📥 Publicar al Rally LIVE (${Object.values(selectedStages).filter(Boolean).length})`}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2 max-h-72 overflow-y-auto pr-1">

@@ -197,11 +197,14 @@ Contingut de la web de temps:
 ${rawText.slice(0, 40000)}
 `;
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 14000);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
       {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
@@ -212,6 +215,7 @@ ${rawText.slice(0, 40000)}
         }),
       }
     );
+    clearTimeout(timeoutId);
 
     if (!res.ok) {
       console.warn(`Gemini API (${modelName}) error status:`, res.status);
@@ -240,6 +244,7 @@ ${rawText.slice(0, 40000)}
       }));
     }
   } catch (err) {
+    clearTimeout(timeoutId);
     console.error("Error executant AI extractor:", err);
   }
 
@@ -280,13 +285,29 @@ export async function POST(req: NextRequest) {
         if (isBlockedHost(parsedUrl.hostname)) {
           return NextResponse.json({ error: "Aquesta adreça no està permesa per seguretat." }, { status: 400 });
         }
+        const requestHost = (req.headers.get("host") || "").split(":")[0].toLowerCase();
+        const targetHost = parsedUrl.hostname.toLowerCase();
+        if (
+          (requestHost && targetHost === requestHost) ||
+          targetHost === "velocicat-web.vercel.app" ||
+          targetHost === "velocicat.cat" ||
+          targetHost === "www.velocicat.cat"
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                "Has introduït la URL del teu propi web. Aquí hi has de posar l'enllaç del cronometratge oficial extern (Fotomotor, TiemposOnline, etc.).",
+            },
+            { status: 400 }
+          );
+        }
       } catch {
         return NextResponse.json({ error: "Format de URL no vàlid." }, { status: 400 });
       }
 
       // Fetch de la web amb headers de navegador real
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       try {
         const response = await fetch(cleanUrl, {
