@@ -97,10 +97,10 @@ export default function FocusDriveSection() {
             className="vc-focus-slash absolute left-1.5 inset-y-2 w-[3.5px] bg-gradient-to-b from-[#dc2626] via-[#dc2626] to-transparent"
           />
           <img
-            src="/images/focus-cutout.jpg"
+            src="/images/focus-cutout.jpg?v=2"
             alt="Ford Focus de competició VelociCAT Junior Team"
             decoding="async"
-            className="vc-focus-car pointer-events-none w-full max-w-[440px] object-contain select-none"
+            className="vc-focus-car pointer-events-none w-full max-w-[460px] object-contain select-none"
           />
         </div>
 
