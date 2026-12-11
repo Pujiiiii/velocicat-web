@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/junior-racing-team/ford-focus" },
 };
 
-const FALLBACK_FOCUS_PHOTO = "/images/focus-banner.jpg?v=2";
+const FOCUS_TECH_SHEET_IMAGE = "/images/focus-fitxa-tecnica.jpg";
 
 export default async function FordFocusTechSheetPage() {
   const { data: focusCar } = await supabase
@@ -26,7 +26,6 @@ export default async function FordFocusTechSheetPage() {
 
   const model = focusCar?.model || "FORD FOCUS MK1 1.6 16V";
   const category = focusCar?.fia_group || "CAMPIONAT CATALUNYA PROMOCIÓ";
-  const photos: string[] = focusCar?.photos?.length ? focusCar.photos : [FALLBACK_FOCUS_PHOTO];
   const dailyRate = Number(focusCar?.daily_rate || 0);
   const sprintRate = Number(focusCar?.sprint_rate || 0);
   const rentableRally = focusCar?.rentable_rally !== false;
@@ -75,34 +74,17 @@ export default async function FordFocusTechSheetPage() {
       {/* GALERIA + FITXA TÈCNICA */}
       <section className="mx-auto max-w-6xl overflow-x-clip px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
-          {/* Fotos */}
+          {/* Plànol tècnic oficial del Ford Focus (768x1024 sencer sense retallar) */}
           <div className="space-y-4">
             <Reveal variant="left">
-              <div className="overflow-hidden rounded-2xl border-2 border-gray-950 bg-gray-100 shadow-lg">
+              <div className="overflow-hidden rounded-2xl border-2 border-gray-950 bg-white shadow-lg">
                 <img
-                  src={photos[0]}
-                  alt={model}
-                  className="aspect-[16/10] w-full object-cover transition duration-500 hover:scale-[1.03]"
+                  src={FOCUS_TECH_SHEET_IMAGE}
+                  alt={`Plànol tècnic ${model} - VelociCAT Junior Team`}
+                  className="block h-auto w-full object-contain"
                 />
               </div>
             </Reveal>
-            {photos.length > 1 && (
-              <div className="grid grid-cols-2 gap-4">
-                {photos.slice(1).map((photoUrl, idx) => (
-                  <Reveal key={photoUrl} variant="up" delay={100 + idx * 80}>
-                    <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-100 shadow-sm">
-                      <img
-                        src={photoUrl}
-                        alt={model}
-                        loading="lazy"
-                        decoding="async"
-                        className="aspect-[16/10] w-full object-cover transition duration-300 hover:scale-105"
-                      />
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Especificacions i cessió */}

@@ -50,7 +50,7 @@ export default async function JuniorRacingTeamPage() {
         {/* Imatge panoràmica HD (1024x321) ancorada directament a la vora dreta de tota la pantalla (sense franja negra a la dreta en cap zoom) */}
         <div className="pointer-events-none absolute inset-y-0 right-0 h-full w-full overflow-hidden md:w-auto md:aspect-[1024/321]">
           <img
-            src="/images/focus-banner.jpg?v=2"
+            src="/images/focus-banner.jpg?v=3"
             alt="Ford Focus VelociCAT Junior Team"
             className="vc-banner-settle h-full w-full object-cover object-[52%_center] md:object-center"
           />
