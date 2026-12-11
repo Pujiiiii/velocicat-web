@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../utils/supabase";
 
 export type LiveItem = {
@@ -24,16 +24,24 @@ interface Props {
   initialRecent: LiveItem[];
 }
 
-const REFRESH_INTERVAL_SECONDS = 20;
+const ACTIVE_REFRESH_SECONDS = 20;
+const IDLE_REFRESH_SECONDS = 60;
 
 export default function LiveFeedClient({ initialActive, initialRecent }: Props) {
   const [active, setActive] = useState<LiveItem[]>(initialActive);
   const [recent, setRecent] = useState<LiveItem[]>(initialRecent);
   const [loading, setLoading] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(REFRESH_INTERVAL_SECONDS);
-  const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(new Date());
+  const isLiveNow = active.length > 0;
+  const intervalDuration = isLiveNow ? ACTIVE_REFRESH_SECONDS : IDLE_REFRESH_SECONDS;
+
+  const [secondsLeft, setSecondsLeft] = useState(intervalDuration);
+  const [lastRefreshedLabel, setLastRefreshedLabel] = useState<string | null>(null);
+  const fetchingRef = useRef(false);
+  const secondsRef = useRef(intervalDuration);
 
   const fetchLiveUpdates = useCallback(async () => {
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
     setLoading(true);
     try {
       const [activeRes, recentRes] = await Promise.all([
@@ -51,31 +59,37 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
           .limit(10),
       ]);
 
-      if (activeRes.data) setActive(activeRes.data as unknown as LiveItem[]);
+      const nextActive = (activeRes.data || []) as unknown as LiveItem[];
+      if (activeRes.data) setActive(nextActive);
       if (recentRes.data) setRecent(recentRes.data as unknown as LiveItem[]);
-      setLastRefreshedAt(new Date());
-      setSecondsLeft(REFRESH_INTERVAL_SECONDS);
+      setLastRefreshedLabel(
+        new Date().toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid" })
+      );
+      const nextDuration = nextActive.length > 0 ? ACTIVE_REFRESH_SECONDS : IDLE_REFRESH_SECONDS;
+      secondsRef.current = nextDuration;
+      setSecondsLeft(nextDuration);
     } catch (err) {
       console.error("Error refreshing live updates:", err);
     } finally {
+      fetchingRef.current = false;
       setLoading(false);
     }
   }, []);
 
-  // Interval de compte enrere i refresc periòdic
+  // Compte enrere segur dins el callback del temporitzador (sense setState dins useEffect ni dins updater)
   useEffect(() => {
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          fetchLiveUpdates();
-          return REFRESH_INTERVAL_SECONDS;
-        }
-        return prev - 1;
-      });
+      if (secondsRef.current <= 1) {
+        secondsRef.current = intervalDuration;
+        setSecondsLeft(intervalDuration);
+        void fetchLiveUpdates();
+      } else {
+        secondsRef.current -= 1;
+        setSecondsLeft(secondsRef.current);
+      }
     }, 1000);
-
     return () => clearInterval(timer);
-  }, [fetchLiveUpdates]);
+  }, [fetchLiveUpdates, intervalDuration]);
 
   const latestActive = active[0];
 
@@ -84,26 +98,35 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
       {/* Barra d'estat de connexió en viu */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gray-950 p-4 text-white shadow-md">
         <div className="flex items-center gap-3">
-          <span className="flex h-3.5 w-3.5 items-center justify-center">
-            <span className="h-3 w-3 animate-ping rounded-full bg-red-500 opacity-75" />
-            <span className="relative h-2.5 w-2.5 rounded-full bg-red-600" />
-          </span>
+          {isLiveNow ? (
+            <span className="flex h-3.5 w-3.5 items-center justify-center">
+              <span className="h-3 w-3 animate-ping rounded-full bg-red-500 opacity-75" />
+              <span className="relative h-2.5 w-2.5 rounded-full bg-red-600" />
+            </span>
+          ) : (
+            <span className="h-2.5 w-2.5 rounded-full bg-gray-500" />
+          )}
           <span className="text-xs font-black uppercase tracking-wider text-white">
-            Canal de Temps en Directe
+            {isLiveNow ? "Canal de Temps en Directe" : "En espera de la propera prova"}
           </span>
           <span className="hidden sm:inline-block text-xs font-semibold text-gray-400">
-            · S'actualitza automàticament en <b className="text-yellow-400 font-mono">{secondsLeft}s</b>
+            · Comprovació automàtica en{" "}
+            <b className="text-yellow-400 font-mono">{secondsLeft}s</b>
           </span>
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-xs text-gray-400 font-medium hidden md:inline-block">
-            Última actualització: {lastRefreshedAt.toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid" })}
-          </span>
+          {lastRefreshedLabel && (
+            <span className="text-xs text-gray-400 font-medium hidden md:inline-block">
+              Última actualització: {lastRefreshedLabel}
+            </span>
+          )}
           <button
+            type="button"
             onClick={() => {
-              setSecondsLeft(REFRESH_INTERVAL_SECONDS);
-              fetchLiveUpdates();
+              secondsRef.current = intervalDuration;
+              setSecondsLeft(intervalDuration);
+              void fetchLiveUpdates();
             }}
             disabled={loading}
             className="inline-flex items-center gap-2 rounded-xl bg-gray-800 px-3.5 py-1.5 text-xs font-black uppercase text-white transition hover:bg-gray-700 disabled:opacity-50"
@@ -165,7 +188,11 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
               <div className="space-y-1">
                 {(latestActive.time || latestActive.gap) && (
                   <p className="text-xl font-mono font-bold tracking-tight">
-                    {latestActive.time && <span>⏱️ Temps: <span className="font-black text-yellow-300">{latestActive.time}</span></span>}
+                    {latestActive.time && (
+                      <span>
+                        ⏱️ Temps: <span className="font-black text-yellow-300">{latestActive.time}</span>
+                      </span>
+                    )}
                     {latestActive.gap && <span className="text-red-200"> · Dif: {latestActive.gap}</span>}
                   </p>
                 )}
@@ -292,7 +319,7 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
               Ara mateix no hi ha cap seguiment en directe actiu
             </h3>
             <p className="mt-2 text-sm text-gray-500 max-w-md mx-auto">
-              Quan l'equip estigui competint i el cronometratge oficial s'actualitzi, veuràs els temps tram a tram aquí automàticament sense haver de refrescar.
+              Quan l&apos;equip estigui competint i el cronometratge oficial s&apos;actualitzi, veuràs els temps tram a tram aquí automàticament sense haver de refrescar.
             </p>
           </div>
         )}
@@ -302,7 +329,7 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
       {recent.length > 0 && (
         <div className="mt-14 border-t pt-10">
           <h2 className="text-xl font-black uppercase text-gray-800">
-            Últimes actualitzacions d'etapes anteriors
+            Últimes actualitzacions d&apos;etapes anteriors
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {recent.map((item) => (

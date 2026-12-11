@@ -13,6 +13,48 @@ export type ExtractedStage = {
   status: "finished" | "dnf" | "dsq" | "dns";
 };
 
+// Bloqueja adreces locals o privades per evitar SSRF
+function isBlockedHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31)
+    ) {
+      return true;
+    }
+  }
+  if (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80")) {
+    return true;
+  }
+  return false;
+}
+
+// Normalitza temps amb cometes típiques de cronometratge (ex: 06'14'2 o 06'14"2 -> 06:14.2)
+function normalizeStageTime(raw: string): string {
+  const cleaned = raw.trim();
+  const minSecFrac = cleaned.match(/^(\d{1,2})['’:](\d{2})['’”.,](\d{1,3})$/);
+  if (minSecFrac) {
+    return `${minSecFrac[1]}:${minSecFrac[2]}.${minSecFrac[3]}`;
+  }
+  return cleaned.replace(/['’]/g, ":").replace(/[”"]/g, ".");
+}
+
 // Converteix HTML a text net estructurat per taules
 function htmlToStructuredText(html: string): string {
   return html
@@ -102,7 +144,7 @@ function heuristicRallyExtractor(
 
       stages.push({
         stage: currentStage,
-        time: tMatch ? tMatch[1].replace(/['’]/g, ":").replace(/['”]/g, ".") : null,
+        time: tMatch ? normalizeStageTime(tMatch[1]) : null,
         gap: gMatch ? gMatch[1].replace(/\s+/g, "") : null,
         position: position && position < 200 ? position : null,
         category_position: null,
@@ -235,6 +277,9 @@ export async function POST(req: NextRequest) {
         if (!["http:", "https:"].includes(parsedUrl.protocol)) {
           return NextResponse.json({ error: "La URL ha de ser http o https." }, { status: 400 });
         }
+        if (isBlockedHost(parsedUrl.hostname)) {
+          return NextResponse.json({ error: "Aquesta adreça no està permesa per seguretat." }, { status: 400 });
+        }
       } catch {
         return NextResponse.json({ error: "Format de URL no vàlid." }, { status: 400 });
       }
@@ -298,7 +343,7 @@ export async function POST(req: NextRequest) {
 
     // 3. Executar extracció: primer amb Gemini IA si hi ha clau, o amb el parser heurístic
     const geminiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
-    const geminiModel = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     let stages: ExtractedStage[] = [];
     let source: "ai" | "heuristic" = "heuristic";
 

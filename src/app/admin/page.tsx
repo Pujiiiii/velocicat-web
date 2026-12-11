@@ -115,6 +115,7 @@ export default function AdminPage() {
   const [contactSubjectFilter, setContactSubjectFilter] = useState<string>("all");
   const [contactStatusFilter, setContactStatusFilter] = useState<"all" | "new">("all");
   const [mostrarModalConsolidar, setMostrarModalConsolidar] = useState(false);
+  const [mostrarGuiaLive, setMostrarGuiaLive] = useState(false);
   const [consolidarEventId, setConsolidarEventId] = useState<number | null>(null);
   const [recomanacionsEvent, setRecomanacionsEvent] = useState<any | null>(null);
   const [allContacts, setAllContacts] = useState<any[]>([]);
@@ -769,22 +770,22 @@ export default function AdminPage() {
   const filteredResults =
     activeTab === "results"
       ? cmsRows.filter((r) => {
-          const matchesCar = carFilterResults === "all" || Number(r.car_id) === Number(carFilterResults);
-          const matchesDriver =
-            driverFilterResults === "all" ||
-            Number(r.driver_id) === Number(driverFilterResults) ||
-            Number(r.copilot_id) === Number(driverFilterResults);
-          return matchesCar && matchesDriver;
-        })
+        const matchesCar = carFilterResults === "all" || Number(r.car_id) === Number(carFilterResults);
+        const matchesDriver =
+          driverFilterResults === "all" ||
+          Number(r.driver_id) === Number(driverFilterResults) ||
+          Number(r.copilot_id) === Number(driverFilterResults);
+        return matchesCar && matchesDriver;
+      })
       : activeTab === "contacts"
         ? cmsRows.filter((r) => {
-            const matchesStatus = contactStatusFilter === "all" || r.status === "new";
-            const matchesSubject =
-              contactSubjectFilter === "all" ||
-              resolveContactSubject(r.subject) === contactSubjectFilter ||
-              String(r.subject || "").toLowerCase() === contactSubjectFilter.toLowerCase();
-            return matchesStatus && matchesSubject;
-          })
+          const matchesStatus = contactStatusFilter === "all" || r.status === "new";
+          const matchesSubject =
+            contactSubjectFilter === "all" ||
+            resolveContactSubject(r.subject) === contactSubjectFilter ||
+            String(r.subject || "").toLowerCase() === contactSubjectFilter.toLowerCase();
+          return matchesStatus && matchesSubject;
+        })
         : cmsRows;
 
   // Renderitzat de càrrega o login
@@ -1375,11 +1376,10 @@ export default function AdminPage() {
                             </span>
                           )}
                           <span
-                            className={`rounded px-2 py-0.5 ${
-                              reserva.customers?.marketing_opt_in
-                                ? "bg-yellow-100 text-yellow-900"
-                                : "bg-gray-100 text-gray-500"
-                            }`}
+                            className={`rounded px-2 py-0.5 ${reserva.customers?.marketing_opt_in
+                              ? "bg-yellow-100 text-yellow-900"
+                              : "bg-gray-100 text-gray-500"
+                              }`}
                           >
                             {reserva.customers?.marketing_opt_in
                               ? "📧 Comercial autoritzat"
@@ -1442,6 +1442,17 @@ export default function AdminPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
+                {activeTab === "live" && (
+                  <button
+                    type="button"
+                    onClick={() => setMostrarGuiaLive(true)}
+                    className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-xs font-black uppercase text-gray-800 shadow-sm transition duration-150 hover:border-gray-950 hover:bg-gray-50 flex items-center gap-1.5"
+                  >
+                    <span>📖</span>
+                    Guia d&apos;ús
+                  </button>
+                )}
+
                 {activeTab === "live" && (
                   <button
                     onClick={() => {
@@ -1590,11 +1601,10 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setContactStatusFilter(contactStatusFilter === "new" ? "all" : "new")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
-                    contactStatusFilter === "new"
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "bg-blue-50 text-blue-800 hover:bg-blue-100"
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${contactStatusFilter === "new"
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "bg-blue-50 text-blue-800 hover:bg-blue-100"
+                    }`}
                 >
                   Només nous ({cmsRows.filter((r) => r.status === "new").length})
                 </button>
@@ -1602,11 +1612,10 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setContactSubjectFilter("all")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
-                    contactSubjectFilter === "all"
-                      ? "bg-gray-950 text-yellow-400 shadow-sm"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${contactSubjectFilter === "all"
+                    ? "bg-gray-950 text-yellow-400 shadow-sm"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
                 >
                   Tots els motius ({cmsRows.length})
                 </button>
@@ -1622,11 +1631,10 @@ export default function AdminPage() {
                       key={subj}
                       type="button"
                       onClick={() => setContactSubjectFilter(subj)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                        active
-                          ? "bg-red-600 text-white shadow-sm"
-                          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                      }`}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${active
+                        ? "bg-red-600 text-white shadow-sm"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                        }`}
                     >
                       {subj} ({count})
                     </button>
@@ -2031,6 +2039,7 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+      {mostrarGuiaLive && <RallyLiveGuideModal onClose={() => setMostrarGuiaLive(false)} />}
       {mostrarModalConsolidar && (
         <ConsolidarResultatsModal
           initialEventId={consolidarEventId}
@@ -2060,6 +2069,131 @@ export default function AdminPage() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+// =========================================================================
+// MODAL GUIA D'ÚS: PAUTES PAS A PAS PER A RALLY LIVE
+// =========================================================================
+
+function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [onClose]);
+
+  const steps = [
+    {
+      num: "01",
+      title: "Abans del ral·li · Preparació",
+      points: [
+        "Comprova que la prova està creada a la pestanya Calendari amb les dates correctes.",
+        "Assegura't que el pilot (o pilots) que seguiran el directe existeixen a la pestanya Pilots amb el seu dorsal actualitzat (això ajuda l'extractor automàtic a reconèixer-los).",
+      ],
+    },
+    {
+      num: "02",
+      title: "Durant el ral·li · Publicar trams (Automàtic o Manual)",
+      points: [
+        "Mode Automàtic (Live Timing Extractor): selecciona el ral·li i el pilot, enganxa la URL oficial de cronometratge (Fotomotor, TiemposOnline, etc.) i prem «Analitzar i extreure temps ara». Revisa els trams detectats i prem «Publicar al Rally LIVE».",
+        "Pla B (si la web oficial bloqueja l'accés o carrega amb JS): canvia a «Enganxar taula/text», copia la taula de temps des del navegador i enganxa-la directament.",
+        "Auto-escaneig: activa «Auto-escanejar cada 2 min» perquè re-analitzi la URL automàticament. Si marques també «Publicar nous automàticament», cada tram nou es publicarà sol sense haver de prémer cap botó.",
+        "Diversos pilots a la mateixa cursa: només cal canviar el selector «Pilot a seguir» i repetir l'extracció. Cada pilot desa els seus propis trams sense sobreescriure els altres.",
+        "Mode Manual: prem «+ Crear Rally LIVE» per publicar un tram, incidència o comentari ràpid a mà.",
+      ],
+    },
+    {
+      num: "03",
+      title: "On es veu el directe al web públic?",
+      points: [
+        "Mentre hi hagi com a mínim un tram marcat com a «Directe actiu (LIVE)», s'activa automàticament a 3 llocs: el bàner vermell superior de tota la web, la pàgina /live (autorefresc cada 20 s) i el bloc «En directe» dins la fitxa del ral·li (/rallys/[id], també cada 20 s).",
+      ],
+    },
+    {
+      num: "04",
+      title: "En acabar la cursa · Tancar directe i passar a Palmarès",
+      points: [
+        "Prem «Consolidar a Resultats» (o «Finalitzar Ral·li» → Acceptar): l'assistent agafa automàticament l'últim tram de cada pilot perquè revisis cotxe, copilot, posició general, posició de classe i temps final.",
+        "En confirmar, els resultats oficials es publiquen al Palmarès de cada pilot (amb corona d'or/plata/bronze si hi ha podi) i a la fitxa del ral·li.",
+        "Els trams del directe queden arxivats (el bàner vermell desapareix de la web i la fitxa del ral·li conserva el resum tram a tram).",
+      ],
+    },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm overflow-y-auto"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rally-live-guide-title"
+        className="relative my-8 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-t-8 border-yellow-400 bg-white shadow-2xl"
+      >
+        <div className="relative bg-gray-950 px-6 py-5 text-white sm:px-8">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tancar guia d'ús"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 font-black text-gray-300 transition hover:bg-red-600 hover:text-white"
+          >
+            ✕
+          </button>
+          <span className="inline-block rounded bg-red-600 px-2.5 py-0.5 text-[11px] font-black uppercase text-white">
+            Manual ràpid · Admin
+          </span>
+          <h2
+            id="rally-live-guide-title"
+            className="mt-2 text-2xl font-black uppercase italic text-yellow-400 sm:text-3xl"
+          >
+            Guia d&apos;ús de Rally LIVE
+          </h2>
+          <p className="mt-1 text-xs text-gray-300 sm:text-sm">
+            Pautes pas a pas per gestionar el cronometratge en directe durant una competició i consolidar-ne els resultats finals.
+          </p>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-6 sm:p-8">
+          {steps.map((step) => (
+            <div key={step.num} className="rounded-xl border border-gray-200 bg-gray-50 p-4 sm:p-5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-950 text-xs font-black italic text-yellow-400">
+                  {step.num}
+                </span>
+                <h3 className="text-base font-black uppercase text-gray-950">{step.title}</h3>
+              </div>
+              <ul className="mt-3 space-y-2 pl-11 text-xs leading-relaxed text-gray-700 sm:text-sm">
+                {step.points.map((point, idx) => (
+                  <li key={idx} className="list-disc">
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          <div className="rounded-xl border border-yellow-300 bg-yellow-50 p-4 text-xs leading-relaxed text-yellow-950">
+            <b>💡 Consell ràpid:</b> abans d&apos;un ral·li real, pots fer una prova creant 1 tram manual amb <i>Directe actiu (LIVE)</i>, comprovar com es veu a <code>/live</code> i a la fitxa del ral·li, i després eliminar el tram de prova des del llistat inferior.
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end border-t border-gray-200 bg-gray-50 px-6 py-4 sm:px-8">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl bg-gray-950 px-6 py-2.5 text-xs font-black uppercase text-yellow-400 shadow transition hover:bg-red-600 hover:text-white"
+          >
+            Entesos, tancar
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -2571,8 +2705,47 @@ function LiveSyncStation({
   const [selectedStages, setSelectedStages] = useState<Record<string, boolean>>({});
   const [extractSource, setExtractSource] = useState<string>("");
   const [autoSync, setAutoSync] = useState(false);
+  const [autoPublish, setAutoPublish] = useState(false);
   const [countdown, setCountdown] = useState(120);
   const [importing, setImporting] = useState(false);
+
+  const matchesLiveStage = useCallback(
+    (r: Row, stageName: string) =>
+      Number(r.event_id) === Number(selectedEventId) &&
+      (selectedDriverId !== "" ? Number(r.driver_id) === Number(selectedDriverId) : r.driver_id == null) &&
+      String(r.stage || "").trim().toUpperCase() === String(stageName || "").trim().toUpperCase(),
+    [selectedEventId, selectedDriverId]
+  );
+
+  const upsertStagesToSupabase = useCallback(
+    async (stagesToSave: any[]) => {
+      let count = 0;
+      for (const st of stagesToSave) {
+        const existing = liveRows.find((r) => matchesLiveStage(r, st.stage));
+
+        const payload = {
+          event_id: Number(selectedEventId),
+          driver_id: selectedDriverId !== "" ? Number(selectedDriverId) : null,
+          stage: st.stage,
+          time: st.time,
+          gap: st.gap,
+          position: st.position,
+          category_position: st.category_position,
+          message: st.message || (st.position ? `Tram finalitzat en P${st.position}` : "Temps registrat"),
+          is_live: true,
+        };
+
+        const res = existing
+          ? await supabase.from("live_updates").update(payload).eq("id", existing.id)
+          : await supabase.from("live_updates").insert(payload);
+
+        if (res.error) throw res.error;
+        count++;
+      }
+      return count;
+    },
+    [liveRows, matchesLiveStage, selectedEventId, selectedDriverId]
+  );
 
   // Inicialització per defecte
   useEffect(() => {
@@ -2640,15 +2813,13 @@ function LiveSyncStation({
           setDetectedStages(data.stages);
           setExtractSource(data.source === "ai" ? "Intel·ligència Artificial (IA)" : "Parser de taules automàtic");
 
-          // Seleccionar per defecte els nous trams
+          // Seleccionar per defecte només els trams nous d'aquest ral·li i pilot
           const newMap: Record<string, boolean> = {};
+          const brandNewStages: any[] = [];
           data.stages.forEach((st: any) => {
-            const alreadyExists = liveRows.some(
-              (r) =>
-                Number(r.event_id) === Number(selectedEventId) &&
-                String(r.stage).trim().toUpperCase() === String(st.stage).trim().toUpperCase()
-            );
+            const alreadyExists = liveRows.some((r) => matchesLiveStage(r, st.stage));
             newMap[st.stage] = !alreadyExists;
+            if (!alreadyExists) brandNewStages.push(st);
           });
           setSelectedStages(newMap);
 
@@ -2661,7 +2832,11 @@ function LiveSyncStation({
             }
           }
 
-          if (!isAuto) {
+          if (isAuto && autoPublish && brandNewStages.length > 0 && selectedEventId !== "") {
+            const publishedCount = await upsertStagesToSupabase(brandNewStages);
+            onSuccess(`Auto-sync: publicats ${publishedCount} trams nous automàticament al Rally LIVE!`);
+            onRefresh();
+          } else if (!isAuto) {
             onSuccess(
               `S'han detectat ${data.stages.length} trams (${data.source === "ai" ? "amb IA" : "amb parser de taules"}).`
             );
@@ -2673,29 +2848,47 @@ function LiveSyncStation({
         setLoading(false);
       }
     },
-    [inputMode, timingUrl, rawText, selectedEventId, selectedDriverId, events, drivers, liveRows, onSuccess, onError]
+    [
+      inputMode,
+      timingUrl,
+      rawText,
+      selectedEventId,
+      selectedDriverId,
+      events,
+      drivers,
+      liveRows,
+      matchesLiveStage,
+      autoPublish,
+      upsertStagesToSupabase,
+      onRefresh,
+      onSuccess,
+      onError,
+    ]
   );
 
-  // Timer per a auto-sync cada 120 segons (2 minuts)
+  // Timer per a auto-sync cada 120 segons (2 minuts) dins el callback del temporitzador
   const extractRef = useRef(extractTimes);
+  const countdownRef = useRef(120);
   useEffect(() => {
     extractRef.current = extractTimes;
   }, [extractTimes]);
 
   useEffect(() => {
     if (!autoSync) {
-      setCountdown(120);
+      countdownRef.current = 120;
       return;
     }
 
+    countdownRef.current = 120;
     const interval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          extractRef.current(true);
-          return 120;
-        }
-        return prev - 1;
-      });
+      if (countdownRef.current <= 1) {
+        countdownRef.current = 120;
+        setCountdown(120);
+        void extractRef.current(true);
+      } else {
+        countdownRef.current -= 1;
+        setCountdown(countdownRef.current);
+      }
     }, 1000);
 
     return () => clearInterval(interval);
@@ -2703,6 +2896,10 @@ function LiveSyncStation({
 
   // Importar trams seleccionats a Supabase
   const importStages = async () => {
+    if (selectedEventId === "") {
+      onError("Selecciona un ral·li abans de publicar els trams.");
+      return;
+    }
     const toImport = detectedStages.filter((st) => selectedStages[st.stage] !== false);
     if (toImport.length === 0) {
       onError("No hi ha cap tram seleccionat per a importar.");
@@ -2710,40 +2907,12 @@ function LiveSyncStation({
     }
 
     setImporting(true);
-    let count = 0;
     try {
-      for (const st of toImport) {
-        // Comprovar si ja existia per a aquest rally i pilot
-        const existing = liveRows.find(
-          (r) =>
-            Number(r.event_id) === Number(selectedEventId) &&
-            String(r.stage).trim().toUpperCase() === String(st.stage).trim().toUpperCase()
-        );
-
-        const payload = {
-          event_id: Number(selectedEventId),
-          driver_id: selectedDriverId ? Number(selectedDriverId) : null,
-          stage: st.stage,
-          time: st.time,
-          gap: st.gap,
-          position: st.position,
-          category_position: st.category_position,
-          message: st.message || (st.position ? `Tram finalitzat en P${st.position}` : "Temps registrat"),
-          is_live: true,
-        };
-
-        if (existing) {
-          await supabase.from("live_updates").update(payload).eq("id", existing.id);
-        } else {
-          await supabase.from("live_updates").insert(payload);
-        }
-        count++;
-      }
-
+      const count = await upsertStagesToSupabase(toImport);
       onSuccess(`S'han publicat ${count} trams correctament al Rally LIVE!`);
       onRefresh();
     } catch (err: any) {
-      onError("Error important els trams: " + err.message);
+      onError("Error important els trams: " + (err?.message || "Error desconegut"));
     } finally {
       setImporting(false);
     }
@@ -2771,20 +2940,36 @@ function LiveSyncStation({
         </div>
 
         {/* Toggle Auto-Sync */}
-        <div className="flex items-center gap-3 bg-gray-900 px-4 py-2 rounded-xl border border-gray-800">
+        <div className="flex flex-wrap items-center gap-3 bg-gray-900 px-4 py-2 rounded-xl border border-gray-800">
           <label className="flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
             <input
               type="checkbox"
               checked={autoSync}
-              onChange={(e) => setAutoSync(e.target.checked)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setAutoSync(next);
+                countdownRef.current = 120;
+                setCountdown(120);
+              }}
               className="h-4 w-4 rounded accent-yellow-400 cursor-pointer"
             />
-            <span>Auto-sincronitzar cada 2 min</span>
+            <span>Auto-escanejar cada 2 min</span>
           </label>
           {autoSync && (
-            <span className="rounded bg-yellow-400 px-2 py-0.5 font-mono text-[11px] font-black text-gray-950">
-              {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
-            </span>
+            <>
+              <span className="rounded bg-yellow-400 px-2 py-0.5 font-mono text-[11px] font-black text-gray-950">
+                {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+              </span>
+              <label className="flex items-center gap-1.5 border-l border-gray-700 pl-3 text-[11px] font-bold text-gray-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoPublish}
+                  onChange={(e) => setAutoPublish(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-green-400 cursor-pointer"
+                />
+                <span>Publicar nous automàticament</span>
+              </label>
+            </>
           )}
         </div>
       </div>
@@ -2947,11 +3132,7 @@ function LiveSyncStation({
 
           <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
             {detectedStages.map((st, idx) => {
-              const alreadyExists = liveRows.some(
-                (r) =>
-                  Number(r.event_id) === Number(selectedEventId) &&
-                  String(r.stage).trim().toUpperCase() === String(st.stage).trim().toUpperCase()
-              );
+              const alreadyExists = liveRows.some((r) => matchesLiveStage(r, st.stage));
 
               return (
                 <div
@@ -3095,9 +3276,9 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
     const bestPos =
       row.status === "finished" || !row.status
         ? [row.category_position, row.overall_position]
-            .map((p) => Number(p))
-            .filter((p) => p >= 1 && p <= 3)
-            .sort((a, b) => a - b)[0]
+          .map((p) => Number(p))
+          .filter((p) => p >= 1 && p <= 3)
+          .sort((a, b) => a - b)[0]
         : undefined;
 
     return (
@@ -3217,9 +3398,8 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           <b className="text-base text-gray-900">{row.name}</b>
           {row.subject && (
             <span
-              className={`rounded px-2 py-0.5 text-[10px] font-black uppercase ${
-                (canonicalSubject && subjectBadgeClass[canonicalSubject]) || "bg-gray-200 text-gray-700"
-              }`}
+              className={`rounded px-2 py-0.5 text-[10px] font-black uppercase ${(canonicalSubject && subjectBadgeClass[canonicalSubject]) || "bg-gray-200 text-gray-700"
+                }`}
             >
               {row.subject}
             </span>
@@ -3254,9 +3434,8 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
         )}
         {row.marketing_opt_in !== undefined && (
           <span
-            className={`rounded px-2 py-0.5 ${
-              row.marketing_opt_in ? "bg-yellow-100 text-yellow-900" : "bg-gray-100 text-gray-500"
-            }`}
+            className={`rounded px-2 py-0.5 ${row.marketing_opt_in ? "bg-yellow-100 text-yellow-900" : "bg-gray-100 text-gray-500"
+              }`}
           >
             {row.marketing_opt_in ? "📧 Comercial autoritzat" : "Sense comercials"}
           </span>
@@ -3383,7 +3562,7 @@ function CmsEditor({
         ["event_id", "driver_id", "copilot_id", "car_id"].forEach((k) => {
           if (k in payload) payload[k] = payload[k] === "" ? null : Number(payload[k]);
         });
-        if (["drivers", "results", "live"].includes(tab)) {
+        if (["drivers", "results"].includes(tab)) {
           payload.published = form.published !== false;
         }
         if (tab === "live") {
@@ -3508,8 +3687,8 @@ function CmsEditor({
                       const currentIds: number[] = Array.isArray(form.owned_car_ids)
                         ? form.owned_car_ids.map((id: unknown) => Number(id)).filter((id: number) => Number.isInteger(id))
                         : form.car_id
-                        ? [Number(form.car_id)]
-                        : [];
+                          ? [Number(form.car_id)]
+                          : [];
                       const isChecked = currentIds.includes(carOpt.id);
                       return (
                         <label
@@ -3576,7 +3755,7 @@ function CmsEditor({
           );
         })}
 
-        {tab !== "profile" && (
+        {tab !== "profile" && tab !== "live" && (
           <label className="mt-4 flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
             <input
               type="checkbox"
@@ -3588,7 +3767,7 @@ function CmsEditor({
         )}
 
         {tab === "live" && (
-          <label className="mt-2 flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
+          <label className="mt-4 flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
             <input
               type="checkbox"
               checked={form.is_live !== false}

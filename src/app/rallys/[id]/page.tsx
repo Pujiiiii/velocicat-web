@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import PageShell from "../../../components/PageShell";
 import LaurelBadge from "../../../components/LaurelBadge";
+import EventLivePanel, { EventLiveUpdate } from "../../../components/EventLivePanel";
 import { supabase } from "../../../utils/supabase";
 
 export const revalidate = 15;
@@ -46,13 +47,13 @@ export default async function Page({ params }: Props) {
   const { data: e } = await supabase.from("rally_events").select("*").eq("id", eventId).maybeSingle();
   if (!e) notFound();
 
-  const [{ data: live }, { data: r }] = await Promise.all([
+  const [{ data: allLive }, { data: r }] = await Promise.all([
     supabase
       .from("live_updates")
-      .select("*,drivers(name,number)")
+      .select("id,stage,position,category_position,time,gap,message,is_live,created_at,drivers(name,number)")
       .eq("event_id", eventId)
-      .eq("is_live", true)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(50),
     supabase
       .from("rally_results")
       .select("*,driver:drivers!driver_id(name),copilot:drivers!copilot_id(name),rally_cars(model)")
@@ -60,6 +61,14 @@ export default async function Page({ params }: Props) {
       .eq("published", true)
       .order("category_position", { ascending: true }),
   ]);
+
+  const liveRows = (allLive || []) as unknown as EventLiveUpdate[];
+  const liveActive = liveRows.filter((u) => u.is_live);
+  const liveArchived = liveRows.filter((u) => !u.is_live);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const isPastEvent =
+    Boolean((e.end_date || e.start_date) && String(e.end_date || e.start_date).slice(0, 10) < todayIso) ||
+    Boolean(r && r.length > 0);
 
   const eventTypeLabel =
     e.event_type === "rally_sprint"
@@ -106,60 +115,13 @@ export default async function Page({ params }: Props) {
 
       <section className="mx-auto max-w-6xl px-4 py-14">
         <div className="grid gap-8 lg:grid-cols-2">
-          {/* Secció En Directe */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
-            <div className="flex items-center justify-between border-b pb-4">
-              <div className="flex items-center gap-2">
-                <span className="flex h-3 w-3 items-center justify-center">
-                  <span className="h-2.5 w-2.5 animate-ping rounded-full bg-red-500 opacity-75" />
-                  <span className="relative h-2 w-2 rounded-full bg-red-600" />
-                </span>
-                <h2 className="text-2xl font-black uppercase italic text-gray-900">En directe</h2>
-              </div>
-              <Link
-                href="/live"
-                className="text-xs font-black uppercase text-red-600 hover:underline"
-              >
-                Veure tot el Live &rarr;
-              </Link>
-            </div>
-
-            {live?.length ? (
-              <div className="mt-5 space-y-3">
-                {live.map((u: any) => (
-                  <div
-                    key={u.id}
-                    className="rounded-xl bg-gray-950 p-4 text-white shadow transition hover:bg-gray-900"
-                  >
-                    <div className="flex items-center justify-between font-black">
-                      <span className="text-yellow-400">
-                        {u.stage || "Tram"} · {u.drivers?.name || "VelociCAT"}
-                      </span>
-                      {u.position != null && (
-                        <span className="rounded bg-red-600 px-2 py-0.5 text-xs text-white">
-                          P{u.position}
-                        </span>
-                      )}
-                    </div>
-                    {(u.time || u.gap || u.message) && (
-                      <p className="mt-2 text-sm text-gray-300">
-                        {u.time && <span className="font-mono font-bold">⏱️ {u.time}</span>}
-                        {u.gap && <span className="font-mono text-gray-400"> (dif: {u.gap})</span>}
-                        {u.message && <span className="block mt-1 text-gray-300">{u.message}</span>}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-5 rounded-xl border-2 border-dashed border-gray-200 p-8 text-center">
-                <p className="text-gray-500 font-bold">El seguiment en directe s'activarà durant la prova.</p>
-                <p className="text-xs text-gray-400 mt-1">
-                  Les actualitzacions de temps tram a tram es publicaran automàticament aquí.
-                </p>
-              </div>
-            )}
-          </div>
+          {/* Secció En Directe (amb autorefresc en curs i resum arxivat si ha finalitzat) */}
+          <EventLivePanel
+            eventId={eventId}
+            isPastEvent={isPastEvent}
+            initialLive={liveActive}
+            initialArchived={liveArchived}
+          />
 
           {/* Secció Resultats */}
           <div className="rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
@@ -242,7 +204,7 @@ export default async function Page({ params }: Props) {
             href="/contacte"
             className="rounded-xl bg-red-600 px-6 py-3.5 font-black uppercase text-white shadow-md transition hover:bg-red-700"
           >
-            Contactar amb l'equip
+            Contactar amb l&apos;equip
           </Link>
           <Link
             href="/rallys"
