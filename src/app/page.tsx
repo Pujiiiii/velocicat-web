@@ -155,18 +155,18 @@ export default async function Home() {
                   info@veloci.cat
                 </a>
               </p>
-              <a
-                href="mailto:info@veloci.cat"
+              <Link
+                href="/contacte"
                 className="group inline-flex shrink-0 items-center gap-2 rounded-xl bg-yellow-400 px-5 py-3 text-xs font-black uppercase tracking-wide text-red-700 shadow transition hover:bg-yellow-300 active:scale-[0.98]"
               >
-                <span>info@veloci.cat</span>
+                <span>Contacta amb nosaltres</span>
                 <span
                   aria-hidden="true"
                   className="inline-block transition-transform duration-200 group-hover:translate-x-1"
                 >
                   &rarr;
                 </span>
-              </a>
+              </Link>
             </div>
           </Reveal>
         </div>
