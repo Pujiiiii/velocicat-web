@@ -3,7 +3,11 @@
 import { CSSProperties, useEffect, useRef } from "react";
 import Link from "next/link";
 
-const SPECIALTIES = ["Rally sprint", "Promoció de Focus", "Pujades en costa"];
+const SPECIALTIES = [
+  "Rally sprint",
+  "Campionat de Catalunya de Promoció de rallys",
+  "Pujades en costa",
+];
 
 export default function FocusDriveSection() {
   const sectionRef = useRef<HTMLElement | null>(null);

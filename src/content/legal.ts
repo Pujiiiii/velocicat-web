@@ -17,66 +17,70 @@ export interface LegalDocument {
 }
 
 export const PRIVACY_POLICY: LegalDocument = {
-  eyebrow: "Protecció de dades · RGPD",
-  title: "Política de Privacidad",
+  eyebrow: "VELOCICAT · Protecció de dades · RGPD",
+  title: "Política de protecció de dades",
   subtitle:
-    "Información sobre el tratamiento de datos personales recogidos a través de la web y los canales de contacto de Velocicat.",
+    "Informació sobre el tractament de dades personals recollides a través del web i altres canals de contacte de Velocicat.",
   isDraft: false,
   updatedAt: "11/12/2026",
-  content: `## 1. Responsable del tratamiento
+  content: `## 1. Responsable del tractament
 
-De conformidad con el Reglamento (UE) 2016/679 (RGPD), la Ley Orgánica 3/2018 (LOPDGDD) y la Ley 34/2002 (LSSI-CE), se informa de que el responsable del tratamiento es:
+De conformitat amb el Reglament (UE) 2016/679 (RGPD), la Llei orgànica 3/2018 (LOPDGDD) i la Llei 34/2002 (LSSI-CE), s’informa que el responsable del tractament és:
 
-Nombre comercial: Velocicat
-Titular o razón social: Octavi Moreno Griera
+Nom comercial: Velocicat
+Titular o raó social: Octavi Moreno Griera
 NIF: 46643922Z
-Domicilio: Avellaners 18, 08240 l’Ametlla del Vallès
-Correo de contacto y ejercicio de derechos: info@veloci.cat
+Domicili: Avellaners 18, 08480 l’Ametlla del Vallès
+Correu electrònic de contacte i exercici de drets: info@veloci.cat
 Web: https://www.veloci.cat
 
-## 2. Datos personales tratados
+## 2. Dades personals tractades
 
-Se tratarán los datos facilitados a través del formulario web y otros canales de contacto: nombre, apellidos, correo electrónico, teléfono móvil, código postal, población, provincia, consultas y comentarios, intereses y datos relativos al registro y a los consentimientos. En caso de contratación, podrán solicitarse los datos adicionales necesarios para formalizar y ejecutar el servicio.
+Es tractaran les dades facilitades a través del formulari web i altres canals de contacte: nom, cognoms, correu electrònic, telèfon mòbil, consultes i comentaris, interessos i dades relatives al registre i als consentiments. En cas de contractació, es podran sol·licitar les dades addicionals necessàries per formalitzar i executar el servei.
 
-Los campos obligatorios serán los estrictamente necesarios para gestionar la solicitud. Si no se facilitan, podría no ser posible atenderla. El usuario deberá proporcionar datos veraces y evitar incluir datos de terceros o información sensible innecesaria.
+Els camps obligatoris seran els estrictament necessaris per gestionar la sol·licitud. Si no es faciliten, és possible que no es pugui atendre. L’usuari haurà de proporcionar dades veraces i evitar incloure dades de tercers o informació sensible innecessària.
 
-## 3. Finalidades y bases jurídicas
+## 3. Finalitats i bases jurídiques
 
-a) Atender solicitudes de información, disponibilidad, presupuestos y consultas sobre alquiler de vehículos de competición y asistencia técnica o mecánica en rallies, incluyendo el envío de un correo de confirmación y el seguimiento de la solicitud. Base jurídica: medidas precontractuales solicitadas por el interesado (art. 6.1.b RGPD) o, para consultas generales, interés legítimo en atenderlas (art. 6.1.f RGPD).
+a) Atendre sol·licituds d’informació, disponibilitat, pressupostos i consultes sobre el lloguer de vehicles de competició i l’assistència tècnica o mecànica en ral·lis, incloent-hi l’enviament d’un correu electrònic de confirmació i el seguiment de la sol·licitud. Base jurídica: mesures precontractuals sol·licitades per la persona interessada (art. 6.1.b del RGPD) o, per a consultes generals, interès legítim a atendre-les (art. 6.1.f del RGPD).
 
-b) Gestionar reservas, contratos, prestación de servicios, facturación y atención al cliente. Base jurídica: ejecución contractual (art. 6.1.b RGPD).
+b) Gestionar reserves, contractes, prestació de serveis, facturació i atenció al client. Base jurídica: execució contractual (art. 6.1.b del RGPD).
 
-c) Mantener una relación comercial continuada y enviar por correo electrónico novedades, ofertas, promociones, incorporaciones de vehículos, información sobre próximas carreras, eventos y servicios de asistencia, así como noticias relacionadas con Velocicat y el mundo del rally. Base jurídica: consentimiento voluntario y expreso (art. 6.1.a RGPD y art. 21 LSSI-CE). La autorización es independiente de la solicitud de información y puede retirarse en cualquier momento.
+c) Mantenir una relació comercial continuada i enviar per correu electrònic novetats, ofertes, promocions, incorporacions de vehicles, informació sobre pròximes curses, esdeveniments i serveis d’assistència, així com notícies relacionades amb Velocicat i el món del ral·li. Base jurídica: consentiment voluntari i exprés (art. 6.1.a del RGPD i art. 21 de la LSSI-CE). L’autorització és independent de la sol·licitud d’informació i es pot retirar en qualsevol moment.
 
-d) Cumplir obligaciones legales, fiscales, contables y administrativas. Base jurídica: cumplimiento de obligaciones legales (art. 6.1.c RGPD).
+d) Complir les obligacions legals, fiscals, comptables i administratives. Base jurídica: compliment d’obligacions legals (art. 6.1.c del RGPD).
 
-## 4. Conservación de los datos
+## 4. Conservació de les dades
 
-Los datos de consultas se conservarán durante el tiempo necesario para atenderlas y realizar su seguimiento.
+Les dades de les consultes es conservaran durant el temps necessari per atendre-les i fer-ne el seguiment.
 
-Los contactos que hayan autorizado las comunicaciones comerciales permanecerán activos en el CRM de Velocicat para mantener una comunicación digital continuada, mientras no retiren su consentimiento, soliciten la baja o la supresión de sus datos y siempre que el tratamiento siga siendo necesario para dicha finalidad. Velocicat revisará periódicamente la pertinencia y actualización de los datos, evitando conservarlos cuando hayan dejado de ser necesarios.
+Els contactes que hagin autoritzat les comunicacions comercials romandran actius al CRM de Velocicat per mantenir una comunicació digital continuada, mentre no retirin el seu consentiment, sol·licitin la baixa o la supressió de les seves dades i sempre que el tractament continuï sent necessari per a aquesta finalitat. Velocicat revisarà periòdicament la pertinència i l’actualització de les dades, evitant conservar-les quan hagin deixat de ser necessàries.
 
-Los datos de clientes se conservarán durante la relación contractual y los plazos legalmente exigibles. Una vez agotada la finalidad, se suprimirán o bloquearán cuando proceda para atender posibles responsabilidades. Podrá conservarse la información mínima necesaria para acreditar el consentimiento y respetar las bajas, evitando nuevos envíos no autorizados.
+Les dades dels clients es conservaran durant la relació contractual i els terminis legalment exigibles. Un cop exhaurida la finalitat, se suprimiran o es bloquejaran, quan escaigui, per atendre possibles responsabilitats. Es podrà conservar la informació mínima necessària per acreditar el consentiment i respectar les baixes, evitant nous enviaments no autoritzats.
 
-## 5. Destinatarios y proveedores
+## 5. Destinataris i proveïdors
 
-Velocicat no venderá los datos personales. Podrán comunicarse a autoridades cuando exista obligación legal y a destinatarios necesarios para prestar los servicios contratados. Los proveedores de alojamiento, CRM, correo y soporte tecnológico podrán acceder a los datos como encargados del tratamiento, sujetos a los acuerdos del artículo 28 del RGPD. No se prevén transferencias internacionales de datos personales fuera del Espacio Económico Europeo.
+Velocicat no vendrà les dades personals. Aquestes es podran comunicar a les autoritats quan existeixi una obligació legal i als destinataris necessaris per prestar els serveis contractats. Els proveïdors d’allotjament web, CRM, correu electrònic i suport tecnològic podran accedir a les dades com a encarregats del tractament, subjectes als acords establerts a l’article 28 del RGPD. No es preveuen transferències internacionals de dades personals fora de l’Espai Econòmic Europeu.
 
-## 6. Comunicaciones comerciales y bajas
+## 6. Comunicacions comercials i baixes
 
-Los correos promocionales se enviarán únicamente a los contactos captados mediante la web que hayan autorizado expresamente su recepción. Podrán darse de baja gratuitamente mediante el enlace incluido en cada comunicación comercial o escribiendo a info@veloci.cat. La retirada no afecta a la licitud del tratamiento anterior ni a las comunicaciones necesarias para gestionar solicitudes o contratos. La baja comercial no implica necesariamente la supresión de datos que deban conservarse por otra finalidad legítima.
+Els correus electrònics promocionals s’enviaran únicament als contactes captats a través del web que n’hagin autoritzat expressament la recepció. Aquests es podran donar de baixa gratuïtament mitjançant l’enllaç inclòs en cada comunicació comercial o escrivint a info@veloci.cat.
 
-## 7. Derechos de las personas interesadas
+La retirada del consentiment no afecta la licitud del tractament anterior ni les comunicacions necessàries per gestionar sol·licituds o contractes. La baixa de les comunicacions comercials no implica necessàriament la supressió de les dades que s’hagin de conservar per a una altra finalitat legítima.
 
-El usuario podrá ejercer los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad cuando procedan, retirar su consentimiento y no ser objeto de decisiones exclusivamente automatizadas con efectos jurídicos o significativamente similares, en los términos del RGPD. Podrá oponerse en cualquier momento al tratamiento con fines de mercadotecnia directa.
+## 7. Drets de les persones interessades
 
-Las solicitudes podrán dirigirse a info@veloci.cat o al domicilio del responsable. Si existen dudas razonables sobre la identidad, podrá solicitarse información adicional proporcionada. El usuario también podrá presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).
+L’usuari podrà exercir els drets d’accés, rectificació, supressió, oposició, limitació del tractament i portabilitat, quan escaigui, retirar el seu consentiment i no ser objecte de decisions basades exclusivament en tractaments automatitzats amb efectes jurídics o significativament similars, en els termes establerts pel RGPD. També podrà oposar-se en qualsevol moment al tractament amb finalitats de màrqueting directe.
 
-## 8. Seguridad y confidencialidad
+Les sol·licituds es podran adreçar a info@veloci.cat o al domicili del responsable. Si existeixen dubtes raonables sobre la identitat de la persona interessada, es podrà sol·licitar informació addicional proporcionada a aquesta finalitat. L’usuari també podrà presentar una reclamació davant l’Agència Espanyola de Protecció de Dades (www.aepd.es).
 
-Velocicat aplicará medidas técnicas y organizativas apropiadas para proteger los datos frente a pérdida, alteración, divulgación y acceso no autorizado, limitando el acceso a las personas y proveedores autorizados.
+## 8. Seguretat i confidencialitat
 
-## 9. Actualizaciones
+Velocicat aplicarà les mesures tècniques i organitzatives adequades per protegir les dades davant la pèrdua, l’alteració, la divulgació i l’accés no autoritzat, limitant-ne l’accés a les persones i als proveïdors autoritzats.
 
-Esta política podrá actualizarse para reflejar cambios normativos o en los tratamientos. Se informará a los usuarios de los cambios relevantes conforme a la normativa aplicable. Última actualización: 11/12/2026.`,
+## 9. Actualitzacions
+
+Aquesta política es podrà actualitzar per reflectir canvis normatius o en els tractaments de dades. S’informarà els usuaris dels canvis rellevants de conformitat amb la normativa aplicable.
+
+Darrera actualització: 11/12/2026.`,
 };

@@ -10,7 +10,7 @@ export const revalidate = 30;
 export const metadata: Metadata = {
   title: "Fitxa Tècnica · Ford Focus de Competició | VelociCAT Junior Team",
   description:
-    "Consulta la fitxa tècnica del Ford Focus de competició de VelociCAT Junior Team. Cessió del vehicle sempre amb servei d'assistència inclòs per a rally sprint, Promoció de Focus i pujades en costa.",
+    "Consulta la fitxa tècnica del Ford Focus de competició de VelociCAT Junior Team. Cessió del vehicle sempre amb servei d'assistència inclòs per a rally sprint, Campionat de Catalunya de Promoció de rallys i pujades en costa.",
   alternates: { canonical: "/junior-racing-team/ford-focus" },
 };
 
@@ -106,7 +106,7 @@ export default async function FordFocusTechSheetPage() {
                   <div className="flex items-center justify-between gap-4 py-3">
                     <dt className="font-bold uppercase text-gray-500">Especialitats</dt>
                     <dd className="text-right font-black text-gray-950">
-                      Rally sprint · Promoció de Focus · Pujades en costa
+                      Rally sprint · Campionat de Catalunya de Promoció de rallys · Pujades en costa
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3">
