@@ -1,4 +1,4 @@
--- Funció pública per comprovar l'estat de disponibilitat de vehicles en rallys
+/*  */-- Funció pública per comprovar l'estat de disponibilitat de vehicles en rallys
 -- Retorna únicament event_id i car_id dels vehicles reservats (pendents o confirmats),
 -- protegint les dades personals dels clients sota les polítiques de Row Level Security (RLS).
 

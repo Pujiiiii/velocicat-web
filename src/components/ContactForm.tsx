@@ -158,7 +158,7 @@ export function ContactFormFields({
             required
             minLength={6}
             maxLength={30}
-            placeholder="612 345 678"
+            placeholder="600 000 000"
             className={fieldClass}
           />
         </div>
