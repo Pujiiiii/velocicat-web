@@ -136,7 +136,7 @@ export default function JuniorServicesStrip() {
               </h3>
             </div>
             <p className="mt-2 text-[13px] leading-snug text-gray-200">
-              Cessió del Ford Focus de competició amb assistència inclosa.
+              Cessió del Ford Focus de competició amb assistència inclosa, per a totes les edats.
             </p>
           </div>
           <div className="mt-3.5">

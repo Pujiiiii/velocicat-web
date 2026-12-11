@@ -147,13 +147,7 @@ export default async function Home() {
             <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border-l-4 border-red-600 bg-gray-950 p-6 text-white shadow-lg sm:flex-row sm:items-center sm:p-7">
               <p className="text-sm leading-relaxed text-gray-200 sm:text-base">
                 Ja siguis una persona a títol individual com un club pots formar part de la família{" "}
-                <strong className="font-bold text-yellow-400">VelociCat</strong>, posa&apos;t en contacte amb nosaltres via email{" "}
-                <a
-                  href="mailto:info@veloci.cat"
-                  className="font-bold text-yellow-400 underline decoration-yellow-400/50 underline-offset-4 transition hover:text-yellow-300"
-                >
-                  info@veloci.cat
-                </a>
+                <strong className="font-bold text-yellow-400">VelociCat</strong>, posa&apos;t en contacte amb nosaltres.
               </p>
               <Link
                 href="/contacte"

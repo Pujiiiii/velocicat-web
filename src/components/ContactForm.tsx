@@ -21,28 +21,42 @@ export function ContactFormFields({
 }) {
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
-  const [subject, setSubject] = useState<string>(initialSubject || CONTACT_SUBJECTS[0]);
+  const [subject, setSubject] = useState<string>(initialSubject || "");
+  const [customSubject, setCustomSubject] = useState<string>("");
   const [message, setMessage] = useState<string>(initialMessage || "");
-  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(true);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setState("loading");
     setErrorMsg("");
+
+    if (!subject) {
+      setErrorMsg("Cal seleccionar un motiu de contacte.");
+      setState("error");
+      return;
+    }
+
+    const trimmedCustom = customSubject.trim();
+    if (subject === "Altres" && trimmedCustom.length < 2) {
+      setErrorMsg("Si selecciones «Altres», escriu el motiu de la consulta.");
+      setState("error");
+      return;
+    }
+
+    setState("loading");
 
     const form = e.currentTarget;
     const data = new FormData(form);
+    const finalSubject =
+      subject === "Altres" ? `Altres: ${trimmedCustom}`.slice(0, 100) : subject;
 
     const payload = {
       firstName: String(data.get("firstName") || "").trim(),
       lastName: String(data.get("lastName") || "").trim(),
       email: String(data.get("email") || "").trim(),
       phone: String(data.get("phone") || "").trim(),
-      postalCode: String(data.get("postalCode") || "").trim(),
-      city: String(data.get("city") || "").trim(),
-      province: String(data.get("province") || "").trim(),
-      subject: String(data.get("subject") || "").trim(),
+      subject: finalSubject,
       message: String(data.get("message") || "").trim(),
       privacyAccepted,
       marketingOptIn,
@@ -66,8 +80,10 @@ export function ContactFormFields({
 
       setState("success");
       form.reset();
+      setSubject("");
+      setCustomSubject("");
       setMessage("");
-      setPrivacyAccepted(false);
+      setPrivacyAccepted(true);
       setMarketingOptIn(false);
     } catch {
       setErrorMsg("Error de connexió. Torna-ho a provar d'aquí uns segons.");
@@ -148,48 +164,6 @@ export function ContactFormFields({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div>
-          <label htmlFor="contact-postalCode" className={labelClass}>
-            Codi postal
-          </label>
-          <input
-            id="contact-postalCode"
-            name="postalCode"
-            autoComplete="postal-code"
-            maxLength={20}
-            placeholder="08500"
-            className={fieldClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="contact-city" className={labelClass}>
-            Població
-          </label>
-          <input
-            id="contact-city"
-            name="city"
-            autoComplete="address-level2"
-            maxLength={100}
-            placeholder="Ex. Vic"
-            className={fieldClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="contact-province" className={labelClass}>
-            Província
-          </label>
-          <input
-            id="contact-province"
-            name="province"
-            autoComplete="address-level1"
-            maxLength={100}
-            placeholder="Ex. Barcelona"
-            className={fieldClass}
-          />
-        </div>
-      </div>
-
       <div>
         <label htmlFor="contact-subject" className={labelClass}>
           Motiu de contacte *
@@ -197,10 +171,18 @@ export function ContactFormFields({
         <select
           id="contact-subject"
           name="subject"
-          className={fieldClass}
+          required
+          className={`${fieldClass} ${!subject ? "text-gray-500" : ""}`}
           value={subject}
-          onChange={(e) => setSubject(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setSubject(val);
+            if (val !== "Altres") setCustomSubject("");
+          }}
         >
+          <option value="" disabled className="bg-white text-gray-500">
+            Selecciona un motiu...
+          </option>
           {CONTACT_SUBJECTS.map((option) => (
             <option key={option} value={option} className="bg-white text-gray-950">
               {option}
@@ -208,6 +190,26 @@ export function ContactFormFields({
           ))}
         </select>
       </div>
+
+      {subject === "Altres" && (
+        <div className="vc-dropdown-enter">
+          <label htmlFor="contact-customSubject" className={labelClass}>
+            Especifica el motiu *
+          </label>
+          <input
+            id="contact-customSubject"
+            name="customSubject"
+            type="text"
+            required
+            minLength={2}
+            maxLength={85}
+            value={customSubject}
+            onChange={(e) => setCustomSubject(e.target.value)}
+            placeholder="Escriu el motiu de la teva consulta..."
+            className={fieldClass}
+          />
+        </div>
+      )}
 
       <div>
         <label htmlFor="contact-message" className={labelClass}>

@@ -21,5 +21,8 @@ function normalizeSubjectKey(value: string): string {
 export function resolveContactSubject(raw?: string | null): ContactSubject | undefined {
   if (!raw) return undefined;
   const normalized = normalizeSubjectKey(raw);
+  if (normalized.startsWith("altres:") || normalized.startsWith("altres ")) {
+    return "Altres";
+  }
   return CONTACT_SUBJECTS.find((opt) => normalizeSubjectKey(opt) === normalized);
 }

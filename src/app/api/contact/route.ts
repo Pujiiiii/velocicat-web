@@ -56,7 +56,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Cal indicar un telèfon mòbil vàlid." }, { status: 400 });
   }
   if (subject.length < 2 || subject.length > 100) {
-    return NextResponse.json({ error: "L'assumpte no és vàlid." }, { status: 400 });
+    return NextResponse.json({ error: "Cal seleccionar un motiu de contacte vàlid." }, { status: 400 });
+  }
+  if (subject.toLowerCase() === "altres" || subject.toLowerCase() === "altres:") {
+    return NextResponse.json(
+      { error: "Si selecciones «Altres», cal especificar el motiu de la consulta." },
+      { status: 400 }
+    );
   }
   if (message.length < 10 || message.length > 4000) {
     return NextResponse.json(
