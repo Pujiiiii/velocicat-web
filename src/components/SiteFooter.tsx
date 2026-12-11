@@ -17,22 +17,14 @@ export default function SiteFooter({ profile }: { profile?: ProfileData | null }
   return (
     <footer className="border-t-4 border-yellow-400 bg-gray-950 text-white">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs sm:px-6 md:flex-row lg:px-8">
-        {/* Esquerra: copyright i enllaços legals */}
+        {/* Esquerra: copyright i política de protecció de dades */}
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-gray-300 md:justify-start">
           <span className="font-bold text-white">
             © {new Date().getFullYear()} VelociCat Junior Team
           </span>
           <span className="text-gray-600" aria-hidden="true">|</span>
-          <Link href="/avis-legal" className="hover:text-yellow-400 transition">
-            Avís legal
-          </Link>
-          <span className="text-gray-600" aria-hidden="true">|</span>
           <Link href="/privacitat" className="hover:text-yellow-400 transition">
             Política de protecció de dades
-          </Link>
-          <span className="text-gray-600" aria-hidden="true">|</span>
-          <Link href="/cookies" className="hover:text-yellow-400 transition">
-            Política de cookies
           </Link>
         </div>
 

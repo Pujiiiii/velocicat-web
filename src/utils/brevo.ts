@@ -127,7 +127,7 @@ function buildWelcomeEmailHtml(lead: BrevoLeadPayload): { subject: string; htmlC
                 <img src="${siteUrl}/images/velocicat-logo.png" alt="VelociCAT" height="44" style="display:block;height:44px;width:auto;border:0;" />
               </a>
               <div style="margin-top:8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#6b7280;">
-                Junior Team · Escuderia de Ral·li
+                Junior Team · Escuderia de Rally
               </div>
             </td>
           </tr>

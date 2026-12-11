@@ -71,7 +71,7 @@ export default async function Home() {
               Corre sota el nom de <span className="text-yellow-400">VelociCAT</span>
             </h2>
             <p className="mt-3.5 text-sm leading-relaxed text-gray-300 sm:text-base">
-              Per participar en ral·lis oficials necessites formar part d&apos;una escuderia. A VelociCAT t&apos;oferim competir sota el nostre nom —amb cotxe propi o mitjançant cessió del vehicle— per impulsar i donar visibilitat al talent de l&apos;esport.
+              Per participar en rallys oficials necessites formar part d&apos;una escuderia. A VelociCAT t&apos;oferim competir sota el nostre nom —amb cotxe propi o mitjançant cessió del vehicle— per impulsar i donar visibilitat al talent de l&apos;esport.
             </p>
             <div className="mt-5 flex flex-wrap gap-2 text-xs font-bold text-yellow-300">
               <span className="rounded-lg bg-white/10 px-3 py-1.5">Cobertura d&apos;escuderia</span>

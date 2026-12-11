@@ -149,7 +149,7 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
         </div>
       </div>
 
-      {/* Hero destacat de l'últim tram si hi ha ral·li en directe */}
+      {/* Hero destacat de l'últim tram si hi ha rally en directe */}
       {latestActive && (
         <div className="rounded-3xl bg-gradient-to-br from-red-600 via-red-700 to-red-900 p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden">
           <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 rounded-full bg-white/5 pointer-events-none" />
@@ -159,7 +159,7 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
                 Últim Tram Registrat
               </span>
               <h2 className="mt-2 text-3xl sm:text-4xl font-black italic uppercase">
-                {latestActive.rally_events?.name || "Ral·li en Directe"}
+                {latestActive.rally_events?.name || "Rally en Directe"}
               </h2>
               <p className="text-red-100 font-bold mt-1 text-base">
                 {latestActive.stage ? `Tram: ${latestActive.stage}` : "Actualització d'etapa"} · Pilot:{" "}

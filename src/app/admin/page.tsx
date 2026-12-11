@@ -59,7 +59,7 @@ const tabMeta: Record<Tab, { label: string; icon: string; subtitle: string }> = 
   results: {
     label: "Palmarès",
     icon: "🏆",
-    subtitle: "Resultats oficials vinculats al palmarès de cada pilot (amb corones de podi) i fitxes de ral·li",
+    subtitle: "Resultats oficials vinculats al palmarès de cada pilot (amb corones de podi) i fitxes de rally",
   },
   live: {
     label: "Rally LIVE",
@@ -125,8 +125,6 @@ export default function AdminPage() {
   const [formCotxe, setFormCotxe] = useState<{
     model: string;
     fia_group: string;
-    daily_rate: string;
-    sprint_rate: string;
     rentable_rally: boolean;
     rentable_sprint: boolean;
     status: string;
@@ -135,8 +133,6 @@ export default function AdminPage() {
   }>({
     model: "",
     fia_group: "",
-    daily_rate: "0",
-    sprint_rate: "0",
     rentable_rally: true,
     rentable_sprint: false,
     status: "disponible",
@@ -311,8 +307,6 @@ export default function AdminPage() {
     setFormCotxe({
       model: "",
       fia_group: "",
-      daily_rate: "0",
-      sprint_rate: "0",
       rentable_rally: true,
       rentable_sprint: false,
       status: "disponible",
@@ -329,8 +323,6 @@ export default function AdminPage() {
     setFormCotxe({
       model: cotxe.model,
       fia_group: cotxe.fia_group,
-      daily_rate: String(cotxe.daily_rate ?? 0),
-      sprint_rate: String(cotxe.sprint_rate ?? 0),
       rentable_rally: cotxe.rentable_rally ?? true,
       rentable_sprint: cotxe.rentable_sprint ?? false,
       status: cotxe.status,
@@ -405,16 +397,8 @@ export default function AdminPage() {
   };
 
   const guardarCotxe = async () => {
-    if (
-      !formCotxe.model.trim() ||
-      !formCotxe.fia_group.trim() ||
-      (formCotxe.ownership === "escuderia" &&
-        (Number(formCotxe.daily_rate) < 0 ||
-          Number(formCotxe.sprint_rate) < 0 ||
-          !Number.isFinite(Number(formCotxe.daily_rate)) ||
-          !Number.isFinite(Number(formCotxe.sprint_rate))))
-    ) {
-      setErrorModalCotxe("Omple el model i el grup FIA, i indica preus vàlids.");
+    if (!formCotxe.model.trim() || !formCotxe.fia_group.trim()) {
+      setErrorModalCotxe("Omple el model i el grup FIA.");
       return;
     }
     setPujantFotos(true);
@@ -425,9 +409,10 @@ export default function AdminPage() {
     }
     const fotosFinals = [...formCotxe.photos, ...novesUrls];
     const dadesAGuardar = {
-      ...formCotxe,
-      daily_rate: formCotxe.ownership === "particular" ? 0 : Number(formCotxe.daily_rate || 0),
-      sprint_rate: formCotxe.ownership === "particular" ? 0 : Number(formCotxe.sprint_rate || 0),
+      model: formCotxe.model.trim(),
+      fia_group: formCotxe.fia_group.trim(),
+      status: formCotxe.status,
+      ownership: formCotxe.ownership,
       rentable_rally: formCotxe.ownership === "escuderia" && formCotxe.rentable_rally,
       rentable_sprint: formCotxe.ownership === "escuderia" && formCotxe.rentable_sprint,
       photos: fotosFinals,
@@ -738,7 +723,7 @@ export default function AdminPage() {
     }
 
     const choice = window.confirm(
-      `Vols finalitzar el ral·li i arxivar els ${activeRows.length} trams actius?\n\n- Prem ACCEPTAR per obrir l'assistent i publicar els Resultats Oficials a partir dels temps del Live.\n- Prem CANCEL·LAR si només vols arxivar els trams directament sense publicar resultats.`
+      `Vols finalitzar el rally i arxivar els ${activeRows.length} trams actius?\n\n- Prem ACCEPTAR per obrir l'assistent i publicar els Resultats Oficials a partir dels temps del Live.\n- Prem CANCEL·LAR si només vols arxivar els trams directament sense publicar resultats.`
     );
 
     if (choice) {
@@ -756,7 +741,7 @@ export default function AdminPage() {
     try {
       const { error: err } = await supabase.from("live_updates").update({ is_live: false }).eq("is_live", true);
       if (err) throw err;
-      setSuccessMsg(`S'han arxivat correctament els ${activeRows.length} trams. El ral·li ha quedat marcat com a finalitzat.`);
+      setSuccessMsg(`S'han arxivat correctament els ${activeRows.length} trams. El rally ha quedat marcat com a finalitzat.`);
       carregarCmsRows("live");
     } catch (e: any) {
       setError("Error arxivant els trams: " + e.message);
@@ -1087,11 +1072,19 @@ export default function AdminPage() {
                       <div className="mt-3 space-y-1 text-xs font-medium text-gray-600">
                         <div>
                           <b className="text-gray-900">Rally:</b>{" "}
-                          {c.rentable_rally !== false ? `${c.daily_rate} €` : "No disponible"}
+                          {c.ownership === "particular"
+                            ? "Particular"
+                            : c.rentable_rally !== false
+                              ? "Cessió disponible (consultar condicions)"
+                              : "No disponible"}
                         </div>
                         <div>
                           <b className="text-gray-900">Sprint / Pujada:</b>{" "}
-                          {c.rentable_sprint ? `${c.sprint_rate ?? 0} €` : "No disponible"}
+                          {c.ownership === "particular"
+                            ? "Particular"
+                            : c.rentable_sprint
+                              ? "Cessió disponible (consultar condicions)"
+                              : "No disponible"}
                         </div>
                       </div>
 
@@ -1366,11 +1359,6 @@ export default function AdminPage() {
                         <div>
                           <b>Rally:</b> {reserva.rally_events?.name || "—"}
                         </div>
-                        {reserva.rental_rate && (
-                          <div>
-                            <b>Tarifa:</b> {reserva.rental_rate} €
-                          </div>
-                        )}
                         {(reserva.customers?.postal_code || reserva.customers?.city || reserva.customers?.province) && (
                           <div>
                             <b>Ubicació:</b>{" "}
@@ -1503,7 +1491,7 @@ export default function AdminPage() {
                     className="rounded-lg bg-red-600 px-4 py-2.5 font-black uppercase text-white shadow-sm hover:bg-red-700 transition duration-150 hover:-translate-y-0.5 text-xs flex items-center gap-1.5"
                   >
                     <span>🏁</span>
-                    Finalitzar Ral·li ({cmsRows.filter((r) => r.is_live).length} actius)
+                    Finalitzar Rally ({cmsRows.filter((r) => r.is_live).length} actius)
                   </button>
                 )}
 
@@ -1822,28 +1810,11 @@ export default function AdminPage() {
 
               {formCotxe.ownership === "escuderia" && (
                 <div className="rounded-xl bg-gray-50 p-4 border space-y-3">
-                  <p className="text-xs font-black uppercase text-gray-700">Tarifes de cessió per a pilots</p>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-600 mb-1">Tarifa Rally (€)</label>
-                      <input
-                        type="number"
-                        value={formCotxe.daily_rate}
-                        onChange={(e) => setFormCotxe({ ...formCotxe, daily_rate: e.target.value })}
-                        className="w-full border rounded-lg px-3 py-1.5 font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-600 mb-1">Tarifa Sprint / Pujada (€)</label>
-                      <input
-                        type="number"
-                        value={formCotxe.sprint_rate}
-                        onChange={(e) => setFormCotxe({ ...formCotxe, sprint_rate: e.target.value })}
-                        className="w-full border rounded-lg px-3 py-1.5 font-bold"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex gap-4 pt-1">
+                  <p className="text-xs font-black uppercase text-gray-700">Modalitats de cessió disponibles</p>
+                  <p className="text-xs text-gray-500">
+                    Al web es mostrarà &laquo;Consultar condicions de la cessió&raquo; (sense preus públics).
+                  </p>
+                  <div className="flex flex-wrap gap-4 pt-1">
                     <label className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
                       <input
                         type="checkbox"
@@ -2102,7 +2073,7 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
   const steps = [
     {
       num: "01",
-      title: "Abans del ral·li · Preparació",
+      title: "Abans del rally · Preparació",
       points: [
         "Comprova que la prova està creada a la pestanya Calendari amb les dates correctes.",
         "Assegura't que el pilot (o pilots) que seguiran el directe existeixen a la pestanya Pilots (això ajuda l'extractor automàtic a reconèixer-los).",
@@ -2110,9 +2081,9 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
     },
     {
       num: "02",
-      title: "Durant el ral·li · Publicar trams (Automàtic o Manual)",
+      title: "Durant el rally · Publicar trams (Automàtic o Manual)",
       points: [
-        "Mode Automàtic (Live Timing Extractor): selecciona el ral·li i el pilot, enganxa la URL oficial de cronometratge (Fotomotor, TiemposOnline, etc.) i prem «Analitzar i extreure temps ara». Revisa els trams detectats i prem «Publicar al Rally LIVE».",
+        "Mode Automàtic (Live Timing Extractor): selecciona el rally i el pilot, enganxa la URL oficial de cronometratge (Fotomotor, TiemposOnline, etc.) i prem «Analitzar i extreure temps ara». Revisa els trams detectats i prem «Publicar al Rally LIVE».",
         "Pla B (si la web oficial bloqueja l'accés o carrega amb JS): canvia a «Enganxar taula/text», copia la taula de temps des del navegador i enganxa-la directament.",
         "Auto-escaneig: activa «Auto-escanejar cada 2 min» perquè re-analitzi la URL automàticament. Si marques també «Publicar nous automàticament», cada tram nou es publicarà sol sense haver de prémer cap botó.",
         "Diversos pilots a la mateixa cursa: només cal canviar el selector «Pilot a seguir» i repetir l'extracció. Cada pilot desa els seus propis trams sense sobreescriure els altres.",
@@ -2123,16 +2094,16 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
       num: "03",
       title: "On es veu el directe al web públic?",
       points: [
-        "Mentre hi hagi com a mínim un tram marcat com a «Directe actiu (LIVE)», s'activa automàticament a 3 llocs: el bàner vermell superior de tota la web, la pàgina /live (autorefresc cada 20 s) i el bloc «En directe» dins la fitxa del ral·li (/rallys/[id], també cada 20 s).",
+        "Mentre hi hagi com a mínim un tram marcat com a «Directe actiu (LIVE)», s'activa automàticament a 3 llocs: el bàner vermell superior de tota la web, la pàgina /live (autorefresc cada 20 s) i el bloc «En directe» dins la fitxa del rally (/rallys/[id], també cada 20 s).",
       ],
     },
     {
       num: "04",
       title: "En acabar la cursa · Tancar directe i passar a Palmarès",
       points: [
-        "Prem «Consolidar a Resultats» (o «Finalitzar Ral·li» → Acceptar): l'assistent agafa automàticament l'últim tram de cada pilot perquè revisis cotxe, copilot, posició general, posició de classe i temps final.",
-        "En confirmar, els resultats oficials es publiquen al Palmarès de cada pilot (amb corona d'or/plata/bronze si hi ha podi) i a la fitxa del ral·li.",
-        "Els trams del directe queden arxivats (el bàner vermell desapareix de la web i la fitxa del ral·li conserva el resum tram a tram).",
+        "Prem «Consolidar a Resultats» (o «Finalitzar Rally» → Acceptar): l'assistent agafa automàticament l'últim tram de cada pilot perquè revisis cotxe, copilot, posició general, posició de classe i temps final.",
+        "En confirmar, els resultats oficials es publiquen al Palmarès de cada pilot (amb corona d'or/plata/bronze si hi ha podi) i a la fitxa del rally.",
+        "Els trams del directe queden arxivats (el bàner vermell desapareix de la web i la fitxa del rally conserva el resum tram a tram).",
       ],
     },
   ];
@@ -2193,7 +2164,7 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
           ))}
 
           <div className="rounded-xl border border-yellow-300 bg-yellow-50 p-4 text-xs leading-relaxed text-yellow-950">
-            <b>💡 Consell ràpid:</b> abans d&apos;un ral·li real, pots fer una prova creant 1 tram manual amb <i>Directe actiu (LIVE)</i>, comprovar com es veu a <code>/live</code> i a la fitxa del ral·li, i després eliminar el tram de prova des del llistat inferior.
+            <b>💡 Consell ràpid:</b> abans d&apos;un rally real, pots fer una prova creant 1 tram manual amb <i>Directe actiu (LIVE)</i>, comprovar com es veu a <code>/live</code> i a la fitxa del rally, i després eliminar el tram de prova des del llistat inferior.
           </div>
         </div>
 
@@ -2329,7 +2300,7 @@ function ConsolidarResultatsModal({
 
   const handleSave = async () => {
     if (!selectedEventId) {
-      alert("Selecciona un ral·li vàlid.");
+      alert("Selecciona un rally vàlid.");
       return;
     }
 
@@ -2429,11 +2400,11 @@ function ConsolidarResultatsModal({
           </button>
         </div>
 
-        {/* Selector de ral·li */}
+        {/* Selector de rally */}
         <div className="mt-5 p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-4">
           <div className="flex-1 min-w-[240px]">
             <label className="block text-xs font-black uppercase text-gray-700 mb-1">
-              Ral·li de referència:
+              Rally de referència:
             </label>
             <select
               value={selectedEventId || ""}
@@ -2465,10 +2436,10 @@ function ConsolidarResultatsModal({
           ) : rows.length === 0 ? (
             <div className="p-10 text-center rounded-xl border-2 border-dashed border-gray-300">
               <p className="font-bold text-gray-700">
-                Aquest ral·li no té cap tram registrat a la secció Rally LIVE.
+                Aquest rally no té cap tram registrat a la secció Rally LIVE.
               </p>
               <p className="text-xs text-gray-400 mt-1">
-                Pots introduir temps des del Sincronitzador Automàtic o triar un altre ral·li.
+                Pots introduir temps des del Sincronitzador Automàtic o triar un altre rally.
               </p>
             </div>
           ) : (
@@ -2650,7 +2621,7 @@ function ConsolidarResultatsModal({
                 onChange={(e) => setPublishResults(e.target.checked)}
                 className="h-4 w-4 rounded text-red-600 focus:ring-red-500"
               />
-              <span>Publicar directament al web (visible al Palmarès del pilot i fitxa del ral·li)</span>
+              <span>Publicar directament al web (visible al Palmarès del pilot i fitxa del rally)</span>
             </label>
           </div>
 
@@ -2792,7 +2763,7 @@ function LiveSyncStation({
     }
   }, [events, drivers, selectedEventId, selectedDriverId]);
 
-  // Recuperar URL guardada de localStorage quan canvia el ral·li
+  // Recuperar URL guardada de localStorage quan canvia el rally
   useEffect(() => {
     if (selectedEventId !== "") {
       try {
@@ -2856,7 +2827,7 @@ function LiveSyncStation({
           setDetectedStages(data.stages);
           setExtractSource(data.source === "ai" ? "Intel·ligència Artificial (IA)" : "Parser de taules automàtic");
 
-          // Seleccionar per defecte només els trams nous d'aquest ral·li i pilot
+          // Seleccionar per defecte només els trams nous d'aquest rally i pilot
           const newMap: Record<string, boolean> = {};
           const brandNewStages: any[] = [];
           data.stages.forEach((st: any) => {
@@ -2866,7 +2837,7 @@ function LiveSyncStation({
           });
           setSelectedStages(newMap);
 
-          // Guardar URL per a aquest ral·li
+          // Guardar URL per a aquest rally
           if (inputMode === "url" && timingUrl.trim() && selectedEventId !== "") {
             try {
               localStorage.setItem("velocicat_live_url_" + selectedEventId, timingUrl.trim());
@@ -2955,7 +2926,7 @@ function LiveSyncStation({
   // Importar trams seleccionats a Supabase
   const importStages = async () => {
     if (selectedEventId === "") {
-      onError("Selecciona un ral·li abans de publicar els trams.");
+      onError("Selecciona un rally abans de publicar els trams.");
       return;
     }
     const toImport = detectedStages.filter((st) => selectedStages[st.stage] !== false);
@@ -3035,10 +3006,10 @@ function LiveSyncStation({
         </div>
       </div>
 
-      {/* CONFIGURACIÓ DE RAL·LI I PILOT */}
+      {/* CONFIGURACIÓ DE RALLY I PILOT */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold uppercase text-gray-400 mb-1">Ral·li en curs *</label>
+          <label className="block text-xs font-bold uppercase text-gray-400 mb-1">Rally en curs *</label>
           <select
             value={selectedEventId}
             onChange={(e) => setSelectedEventId(e.target.value === "" ? "" : Number(e.target.value))}
@@ -3135,14 +3106,14 @@ function LiveSyncStation({
               )}
             </div>
             <p className="text-[11px] text-gray-400">
-              Introdueix l'enllaç directe a la pàgina de temps o classificació del ral·li.
+              Introdueix l'enllaç directe a la pàgina de temps o classificació del rally.
             </p>
           </div>
         ) : (
           <div className="space-y-1">
             <textarea
               rows={4}
-              placeholder="Copia la taula o text de la web del ral·li i enganxa-la aquí directament..."
+              placeholder="Copia la taula o text de la web del rally i enganxa-la aquí directament..."
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               className="w-full rounded-lg bg-gray-900 border border-gray-700 p-3 text-xs text-white focus:border-yellow-400 focus:outline-none font-mono"
@@ -3383,7 +3354,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           <span className="rounded bg-yellow-400 px-2 py-0.5 text-xs font-black uppercase text-red-700">
             Temporada {row.season}
           </span>
-          <span className="text-xs font-bold text-gray-700">{ev ? ev.label : `Ral·li #${row.event_id || "—"}`}</span>
+          <span className="text-xs font-bold text-gray-700">{ev ? ev.label : `Rally #${row.event_id || "—"}`}</span>
           <span
             className={`rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
               }`}
@@ -3615,7 +3586,7 @@ function CmsEditor({
       ["summary", "Resum o comentari del resultat", "area"],
     ],
     live: [
-      ["event_id", "Ral·li", "relation-event"],
+      ["event_id", "Rally", "relation-event"],
       ["driver_id", "Pilot", "relation-driver"],
       ["stage", "Tram", "input"],
       ["position", "Posició general", "number"],

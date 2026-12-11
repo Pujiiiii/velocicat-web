@@ -21,11 +21,11 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.veloci.cat"),
   title: {
-    default: "VelociCAT Junior Team | Escuderia de ral·li",
+    default: "VelociCAT Junior Team | Escuderia de rally",
     template: "%s | VelociCAT Junior Team",
   },
   description:
-    "VelociCAT Junior Team: escuderia de ral·li, programa Junior Team, pilots, calendari, assistència tècnica i cessió de vehicles de competició.",
+    "VelociCAT Junior Team: escuderia de rally, programa Junior Team, pilots, calendari, assistència tècnica i cessió de vehicles de competició.",
   keywords: [
     "VelociCAT",
     "VelociCAT Junior Team",
@@ -40,12 +40,12 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ca_ES",
     siteName: "VelociCAT Junior Team",
-    title: "VelociCAT Junior Team | Escuderia de ral·li",
+    title: "VelociCAT Junior Team | Escuderia de rally",
     description: "Vols convertir-te en pilot? Nosaltres t'ho posem fàcil!",
   },
   twitter: {
     card: "summary_large_image",
-    title: "VelociCAT Junior Team | Escuderia de ral·li",
+    title: "VelociCAT Junior Team | Escuderia de rally",
     description: "Vols convertir-te en pilot? Nosaltres t'ho posem fàcil!",
   },
 };

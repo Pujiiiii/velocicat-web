@@ -43,7 +43,7 @@ export default function ExperienciaJuniorPage() {
             style={{ "--vc-delay": "160ms" } as CSSProperties}
             className="vc-hero-up mt-3 text-4xl font-black uppercase italic leading-tight sm:text-6xl"
           >
-            Viu l&apos;experiència dels teus primers passos al <span className="text-red-600">ral·li</span>
+            Viu l&apos;experiència dels teus primers passos al <span className="text-red-600">rally</span>
           </h1>
           <p
             style={{ "--vc-delay": "240ms" } as CSSProperties}

@@ -53,7 +53,6 @@ export default function EventRecommendationsModal({
         car_id: car1Id,
         customer_id: 101,
         status: "finalitzada",
-        rental_rate: 1800,
         created_at: "2026-09-01T10:00:00.000Z",
         customers: {
           name: "Marc Rovira Soler",
@@ -62,7 +61,7 @@ export default function EventRecommendationsModal({
           marketing_opt_in: true,
         },
         rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
-        rally_events: { name: "Ral·li de la Terrissa", event_type: event.event_type || "rally" },
+        rally_events: { name: "Rally de la Terrissa", event_type: event.event_type || "rally" },
       },
       {
         id: 992,
@@ -70,7 +69,6 @@ export default function EventRecommendationsModal({
         car_id: car1Id,
         customer_id: 101,
         status: "confirmada",
-        rental_rate: 1900,
         created_at: "2026-07-01T10:00:00.000Z",
         customers: {
           name: "Marc Rovira Soler",
@@ -79,7 +77,7 @@ export default function EventRecommendationsModal({
           marketing_opt_in: true,
         },
         rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
-        rally_events: { name: "Ral·li Osona", event_type: event.event_type || "rally" },
+        rally_events: { name: "Rally Osona", event_type: event.event_type || "rally" },
       },
       {
         id: 993,
@@ -87,7 +85,6 @@ export default function EventRecommendationsModal({
         car_id: car2Id,
         customer_id: 102,
         status: "finalitzada",
-        rental_rate: 2200,
         created_at: "2026-09-20T10:00:00.000Z",
         customers: {
           name: "Jordi Pratdesaba",
@@ -104,7 +101,6 @@ export default function EventRecommendationsModal({
         car_id: car1Id,
         customer_id: 103,
         status: "finalitzada",
-        rental_rate: 1850,
         created_at: "2026-05-15T10:00:00.000Z",
         customers: {
           name: "Albert Vinyoles",
@@ -113,7 +109,7 @@ export default function EventRecommendationsModal({
           marketing_opt_in: false,
         },
         rally_cars: { model: cars.find((c) => c.id === car1Id)?.model || "Ford Focus Mk1 1.6 16V", fia_group: "Promoció" },
-        rally_events: { name: "Ral·li Empordà", event_type: event.event_type || "rally" },
+        rally_events: { name: "Rally Empordà", event_type: event.event_type || "rally" },
       },
     ];
 
@@ -167,7 +163,7 @@ export default function EventRecommendationsModal({
                     ? "Rally-sprint"
                     : event.event_type === "pujada_costa"
                     ? "Pujada en costa"
-                    : "Ral·li"}
+                    : "Rally"}
                 </span>
               </div>
               <h2 className="text-xl font-black uppercase tracking-tight text-white mt-0.5">
@@ -263,7 +259,7 @@ export default function EventRecommendationsModal({
                     <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
                       <span>Grup: <b>{rec.car.fia_group || "FIA"}</b></span>
                       <span>·</span>
-                      <span>{rec.rateForEvent > 0 ? `${rec.rateForEvent} €` : "Sense tarifa"}</span>
+                      <span>Consultar condicions de la cessió</span>
                     </div>
                   </button>
                 );
@@ -295,7 +291,7 @@ export default function EventRecommendationsModal({
                           </span>
                           <span className="text-gray-400 text-xs">·</span>
                           <span className="text-xs text-gray-300">
-                            Tarifa: <b>{activeRec.rateForEvent > 0 ? `${activeRec.rateForEvent.toLocaleString("ca-ES")} €` : "A consultar"}</b>
+                            <b>Consultar condicions de la cessió</b>
                           </span>
                         </div>
                         <h3 className="text-2xl font-black uppercase text-white">{activeRec.car.model}</h3>

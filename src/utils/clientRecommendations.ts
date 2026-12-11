@@ -2,7 +2,7 @@
  * Motor de Recomanació Predictiu de Clients (Human-in-the-Loop) per a VelociCAT.
  *
  * Avalua l'afinitat entre els clients (històric de reserves i contactes) i un vehicle
- * assignat a una nova competició/ral·li, calculant un Propensity Score (0-100%)
+ * assignat a una nova competició/rally, calculant un Propensity Score (0-100%)
  * i explicant els motius clau per facilitar la decisió a l'administrador.
  */
 
@@ -12,7 +12,6 @@ export interface BookingRecord {
   car_id: number;
   customer_id: number;
   status: string;
-  rental_rate?: number | null;
   created_at?: string;
   customers?: {
     name?: string | null;
@@ -39,8 +38,6 @@ export interface CarRecord {
   id: number;
   model: string;
   fia_group: string;
-  daily_rate: number;
-  sprint_rate: number;
   rentable_rally?: boolean;
   rentable_sprint?: boolean;
   photos?: string[];
@@ -84,7 +81,6 @@ export interface VehicleRecommendation {
     phone: string;
     status: string;
   };
-  rateForEvent: number;
   topClients: RecommendedClient[];
 }
 
@@ -124,14 +120,12 @@ export function buildPersonalizedPitch({
   eventName,
   eventDates,
   carModel,
-  rate,
   eventType,
 }: {
   clientName: string;
   eventName: string;
   eventDates: string;
   carModel: string;
-  rate: number;
   eventType?: string;
 }): string {
   const firstName = clientName.split(" ")[0] || clientName;
@@ -140,17 +134,12 @@ export function buildPersonalizedPitch({
       ? "el Rally-sprint"
       : eventType === "pujada_costa"
       ? "la Pujada en costa"
-      : "el Ral·li";
-
-  let priceNote = "";
-  if (rate > 0) {
-    priceNote = ` amb tarifa oficial de ${rate.toLocaleString("ca-ES")} €`;
-  }
+      : "el Rally";
 
   return (
     `Hola ${firstName}! 🏁 Des de l'equip de VelociCAT t'avisem en primícia que ja tenim obertes les places de competició per a ${eventLabel} "${eventName}" (${eventDates}).\n\n` +
-    `Com que ets un dels nostres pilots de confiança i el ${carModel}${priceNote} està disponible en cessió (amb assistència inclosa), contactem amb tu abans d'obrir-lo al públic general per si t'interessa reservar-lo per a aquesta cursa.\n\n` +
-    `Si vols que et guardem la plaça o vols comentar els detalls tècnics, respon-nos directament. Salut i gas! 🏎️💨`
+    `Com que ets un dels nostres pilots de confiança i el ${carModel} està disponible en cessió (amb assistència inclosa), contactem amb tu abans d'obrir-lo al públic general per si t'interessa consultar condicions i reservar-lo per a aquesta cursa.\n\n` +
+    `Si vols que et guardem la plaça o vols comentar els detalls i condicions de la cessió, respon-nos directament. Salut i gas! 🏎️💨`
   );
 }
 
@@ -270,18 +259,12 @@ export function calculateEventRecommendations({
         }
       : undefined;
 
-    const rateForEvent =
-      targetEvent.event_type === "rally"
-        ? Number(car.daily_rate) || 0
-        : Number(car.sprint_rate) || Number(car.daily_rate) || 0;
-
     // Si ja està reservat, no cal calcular rànquing d'oferta
     if (isBooked) {
       return {
         car,
         isBooked: true,
         bookedBy,
-        rateForEvent,
         topClients: [],
       };
     }
@@ -352,7 +335,7 @@ export function calculateEventRecommendations({
             ? "Rally-sprint"
             : targetEvent.event_type === "pujada_costa"
             ? "Pujada en costa"
-            : "Ral·li";
+            : "Rally";
         score += 20;
         reasons.push(`📍 Habitual en proves de ${modalityLabel}`);
       }
@@ -409,7 +392,6 @@ export function calculateEventRecommendations({
         eventName: targetEvent.name,
         eventDates,
         carModel: car.model,
-        rate: rateForEvent,
         eventType: targetEvent.event_type,
       });
 
@@ -439,7 +421,6 @@ export function calculateEventRecommendations({
     return {
       car,
       isBooked: false,
-      rateForEvent,
       topClients: evaluatedClients.slice(0, 6), // Top 6 recomanacions
     };
   });

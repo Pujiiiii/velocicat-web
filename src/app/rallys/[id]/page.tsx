@@ -15,10 +15,10 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const eventId = Number(id);
-  if (!eventId || isNaN(eventId)) return { title: "Ral·li no trobat" };
+  if (!eventId || isNaN(eventId)) return { title: "Rally no trobat" };
 
   const { data: e } = await supabase.from("rally_events").select("*").eq("id", eventId).maybeSingle();
-  if (!e) return { title: "Ral·li no trobat" };
+  if (!e) return { title: "Rally no trobat" };
 
   const year = e.start_date ? new Date(e.start_date).getFullYear() : "";
   const title = `${e.name} ${year} | Calendari i Resultats VelociCAT`;

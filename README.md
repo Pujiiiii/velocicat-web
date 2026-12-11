@@ -1,6 +1,6 @@
 # VelociCAT Junior Team
 
-Aplicació web oficial de **VelociCAT Junior Team**, escuderia catalana de ral·lis i programa de formació, promoció i suport a pilots (*Junior Team*).
+Aplicació web oficial de **VelociCAT Junior Team**, escuderia catalana de rallys i programa de formació, promoció i suport a pilots (*Junior Team*).
 
 Construïda amb **Next.js 16 (App Router + Turbopack)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Supabase** i integració amb **Brevo CRM** i **Vercel**.
 

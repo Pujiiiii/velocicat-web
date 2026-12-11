@@ -6,7 +6,7 @@ import { supabase } from "../utils/supabase";
 
 export default function LiveBanner({ initialLive }: { initialLive?: boolean }) {
   const [isLive, setIsLive] = useState(initialLive ?? false);
-  const [eventName, setEventName] = useState<string>("Ral·li en curs");
+  const [eventName, setEventName] = useState<string>("Rally en curs");
 
   useEffect(() => {
     async function checkLive() {

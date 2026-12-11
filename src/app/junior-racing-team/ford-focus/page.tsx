@@ -26,10 +26,6 @@ export default async function FordFocusTechSheetPage() {
 
   const model = focusCar?.model || "FORD FOCUS MK1 1.6 16V";
   const category = focusCar?.fia_group || "CAMPIONAT CATALUNYA PROMOCIÓ";
-  const dailyRate = Number(focusCar?.daily_rate || 0);
-  const sprintRate = Number(focusCar?.sprint_rate || 0);
-  const rentableRally = focusCar?.rentable_rally !== false;
-  const rentableSprint = Boolean(focusCar?.rentable_sprint);
 
   return (
     <PageShell>
@@ -123,43 +119,25 @@ export default async function FordFocusTechSheetPage() {
               </div>
             </Reveal>
 
-            {/* Tarifes de cessió */}
+            {/* Condicions de cessió */}
             <Reveal variant="right" delay={200}>
               <div className="rounded-2xl bg-gray-950 p-6 text-white shadow-lg">
                 <p className="text-xs font-black uppercase tracking-widest text-yellow-400">
                   Cessió del vehicle (assistència sempre inclosa)
                 </p>
-                <div className="mt-4 space-y-2">
-                  {rentableRally && dailyRate > 0 && (
-                    <p className="text-3xl font-black text-white">
-                      {dailyRate.toLocaleString("ca-ES")} €{" "}
-                      <span className="text-sm font-medium text-gray-400">/ ral·li</span>
-                    </p>
-                  )}
-                  {rentableSprint && sprintRate > 0 && (
-                    <p className="text-2xl font-black text-yellow-400">
-                      {sprintRate.toLocaleString("ca-ES")} €{" "}
-                      <span className="text-sm font-medium text-gray-400">
-                        / rally-sprint o pujada en costa
-                      </span>
-                    </p>
-                  )}
-                  {(!rentableRally || dailyRate === 0) && (!rentableSprint || sprintRate === 0) && (
-                    <p className="text-sm font-semibold text-gray-300">
-                      Condicions de cessió a consultar segons la prova del calendari.
-                    </p>
-                  )}
-                </div>
-                <p className="mt-4 text-xs leading-relaxed text-gray-300">
+                <h3 className="mt-3 font-display text-2xl font-black uppercase italic leading-tight text-white sm:text-3xl">
+                  Consultar condicions de la cessió
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-gray-300">
                   Inclou preparació prèvia, transport, estructura de parc d&apos;assistència i equip tècnic durant tota la competició.
                 </p>
 
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                   <Link
-                    href="/rallys"
+                    href="/contacte?motiu=Reserva%20vehicle"
                     className="group inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-yellow-400 px-5 py-3.5 text-center text-xs font-black uppercase text-gray-950 shadow transition hover:bg-yellow-300 active:scale-[0.98]"
                   >
-                    <span>Veure calendari i reservar</span>
+                    <span>Contactar per condicions</span>
                     <span
                       aria-hidden="true"
                       className="inline-block transition-transform duration-200 group-hover:translate-x-1"
@@ -168,10 +146,10 @@ export default async function FordFocusTechSheetPage() {
                     </span>
                   </Link>
                   <Link
-                    href="/contacte?motiu=Reserva%20vehicle"
+                    href="/rallys"
                     className="flex-1 rounded-xl border border-white/25 px-5 py-3.5 text-center text-xs font-black uppercase text-white transition hover:border-yellow-400 hover:text-yellow-400 active:scale-[0.98]"
                   >
-                    Sol·licitar informació
+                    Veure calendari i disponibilitat
                   </Link>
                 </div>
               </div>

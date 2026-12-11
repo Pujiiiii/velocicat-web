@@ -4,7 +4,6 @@ import PageShell from "../../components/PageShell";
 import Reveal from "../../components/Reveal";
 import JuniorServicesStrip from "../../components/JuniorServicesStrip";
 import FocusDriveSection from "../../components/FocusDriveSection";
-import { supabase } from "../../utils/supabase";
 
 export const revalidate = 60;
 
@@ -33,15 +32,8 @@ function CheckeredCornerIcon({ className = "h-4 w-7" }: { className?: string }) 
   );
 }
 
-export default async function JuniorRacingTeamPage() {
-  const { data: pauRiera } = await supabase
-    .from("drivers")
-    .select("name,role,photo_url")
-    .ilike("name", "%pau riera%")
-    .limit(1)
-    .maybeSingle();
-
-  const pauPhoto = pauRiera?.photo_url || null;
+export default function JuniorRacingTeamPage() {
+  const pauPhoto = "/images/pau-riera.jpg";
 
   return (
     <PageShell>
@@ -107,35 +99,19 @@ export default async function JuniorRacingTeamPage() {
             </h2>
             <Reveal variant="line-x" delay={140} className="mt-1.5 h-[3px] w-14 bg-[#dc2626]" />
             <p className="mt-4 text-[15px] leading-relaxed text-gray-800">
-              El Junior Team de <strong className="font-bold text-gray-950">VelociCat</strong> és el nostre programa de formació, desenvolupament i suport per a nous pilots que volen iniciar-se i créixer en el món del ral·li, amb l&apos;acompanyament d&apos;un <strong className="font-bold text-gray-950">equip professional i tota l&apos;experiència de</strong> l&apos;escuderia en competició.
+              El Junior Team de <strong className="font-bold text-gray-950">VelociCat</strong> és el nostre programa de formació, desenvolupament i suport per a nous pilots que volen iniciar-se i créixer en el món del rally, amb l&apos;acompanyament d&apos;un <strong className="font-bold text-gray-950">equip professional i tota l&apos;experiència de</strong> l&apos;escuderia en competició.
             </p>
           </Reveal>
 
           {/* Centre: Targeta PAU RIERA */}
           <Reveal variant="scale" delay={120} className="mx-auto w-full max-w-[330px]">
             <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-900 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-              <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-gray-800 via-gray-900 to-black">
-                {pauPhoto ? (
-                  <img
-                    src={pauPhoto}
-                    alt="Pau Riera - Responsable del Junior Team"
-                    className="h-full w-full object-cover object-top"
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center p-5 text-center">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-yellow-400/50 bg-white/5">
-                      <img
-                        src="/images/icons/icon-helmet.png"
-                        alt=""
-                        aria-hidden="true"
-                        className="h-9 w-9 object-contain"
-                      />
-                    </div>
-                    <span className="mt-2.5 rounded-full border border-white/15 bg-white/5 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                      Foto pendent
-                    </span>
-                  </div>
-                )}
+              <div className="relative aspect-[5/4] w-full bg-gradient-to-br from-gray-800 via-gray-900 to-black">
+                <img
+                  src={pauPhoto}
+                  alt="Pau Riera - Responsable del Junior Team"
+                  className="h-full w-full object-cover object-top"
+                />
               </div>
 
               <div className="relative">

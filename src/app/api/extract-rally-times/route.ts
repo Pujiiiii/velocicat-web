@@ -166,12 +166,12 @@ async function aiRallyExtractor(
   driverNumber?: string | number,
   rallyName?: string
 ): Promise<ExtractedStage[] | null> {
-  const prompt = `Ets un assistent especialitzat en dades de cronometratge de ral·lis.
-Tens a continuació el text net o taules HTML d'una pàgina oficial de temps en directe d'un ral·li.
+  const prompt = `Ets un assistent especialitzat en dades de cronometratge de rallys.
+Tens a continuació el text net o taules HTML d'una pàgina oficial de temps en directe d'un rally.
 
 Pilot a cercar: "${driverName || "VelociCAT"}"
 Dorsal: "${driverNumber || ""}"
-Ral·li: "${rallyName || ""}"
+Rally: "${rallyName || ""}"
 
 Extreu TOTS els trams cronometrats (TC1, TC2, TC3, Manga 1, etc.) on aparegui aquest pilot o dorsal.
 Retorna EXCLUSIVAMENT un array JSON vàlid amb aquesta estructura exacte, sense cap text ni bloc markdown al voltant:

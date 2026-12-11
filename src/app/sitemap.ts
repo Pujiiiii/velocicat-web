@@ -13,8 +13,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/live",
     "/contacte",
     "/privacitat",
-    "/avis-legal",
-    "/cookies",
   ];
 
   const { data: events } = await supabase.from("rally_events").select("id");
@@ -25,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency:
         url === "/" || url === "/live"
           ? ("daily" as const)
-          : url === "/privacitat" || url === "/avis-legal" || url === "/cookies"
+          : url === "/privacitat"
           ? ("monthly" as const)
           : ("weekly" as const),
       priority:
@@ -33,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           ? 1
           : url === "/junior-racing-team" || url === "/live"
           ? 0.9
-          : url === "/privacitat" || url === "/avis-legal" || url === "/cookies"
+          : url === "/privacitat"
           ? 0.3
           : 0.7,
     })),

@@ -20,8 +20,6 @@ export interface CalendarCar {
   id: number;
   model: string;
   fia_group?: string | null;
-  daily_rate?: number | null;
-  sprint_rate?: number | null;
   rentable_rally?: boolean | null;
   rentable_sprint?: boolean | null;
   status?: string | null;
@@ -988,7 +986,6 @@ export default function RallyCalendar({
                           eventType === "rally"
                             ? car.rentable_rally ?? true
                             : car.rentable_sprint ?? false;
-                        const rentalRate = eventType === "rally" ? car.daily_rate : car.sprint_rate;
                         const isAvailable =
                           !isPastEvent && !isBooked && !isMaintenance && !isPrivate && isRentable;
 
@@ -1035,8 +1032,8 @@ export default function RallyCalendar({
                                     </span>
                                   )}
                                   {!isPrivate && isRentable && (
-                                    <span className="text-xs font-black text-gray-800">
-                                      {rentalRate ?? 0} € / cursa
+                                    <span className="text-[11px] font-bold text-gray-600">
+                                      Consultar condicions de la cessió
                                     </span>
                                   )}
                                 </div>
@@ -1190,11 +1187,8 @@ export default function RallyCalendar({
                     <dd className="text-right">{bookingCar.model}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="font-bold">Preu</dt>
-                    <dd className="text-right">
-                      {(bookingEvent.event_type === "rally" ? bookingCar.daily_rate : bookingCar.sprint_rate) ?? 0}€ /
-                      cursa
-                    </dd>
+                    <dt className="font-bold">Condicions</dt>
+                    <dd className="text-right">Consultar condicions de la cessió</dd>
                   </div>
                 </dl>
                 <p className="mt-4 text-center text-xs">

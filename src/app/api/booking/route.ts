@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Cal indicar un telèfon mòbil vàlid." }, { status: 400 });
   }
   if (!Number.isInteger(eventId) || !Number.isInteger(carId)) {
-    return NextResponse.json({ error: "Falten dades del ral·li o del vehicle." }, { status: 400 });
+    return NextResponse.json({ error: "Falten dades del rally o del vehicle." }, { status: 400 });
   }
 
   const consentAt = new Date().toISOString();

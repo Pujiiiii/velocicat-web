@@ -92,7 +92,7 @@ export default function JuniorServicesStrip() {
               </h3>
             </div>
             <p className="mt-2 text-[13px] leading-snug text-gray-200">
-              Viu l&apos;experiència de la competició i fes els teus primers passos al ral·li.
+              Viu l&apos;experiència de la competició i fes els teus primers passos al rally.
             </p>
           </div>
           <div className="mt-3.5">
