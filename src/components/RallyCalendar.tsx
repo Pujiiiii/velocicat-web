@@ -515,7 +515,7 @@ export default function RallyCalendar({
           type="button"
           onClick={() => navigateMonth(-1)}
           aria-label="Mes anterior"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-gray-950 bg-gray-950 text-white shadow-md transition hover:border-red-600 hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:h-14 sm:w-14"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-gray-950 bg-gray-950 text-white shadow-md transition hover:border-red-600 hover:bg-red-600 active:scale-95 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:h-14 sm:w-14"
         >
           <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -554,7 +554,7 @@ export default function RallyCalendar({
             <div
               role="dialog"
               aria-label="Seleccionar mes i any"
-              className="absolute left-1/2 top-full z-30 mt-3 w-[min(92vw,370px)] -translate-x-1/2 rounded-2xl border-2 border-yellow-400 bg-gray-950 p-5 text-white shadow-2xl"
+              className="vc-dropdown-enter absolute left-1/2 top-full z-30 mt-3 w-[min(92vw,370px)] -translate-x-1/2 rounded-2xl border-2 border-yellow-400 bg-gray-950 p-5 text-white shadow-2xl"
             >
               {/* Selector d'any */}
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
@@ -661,7 +661,7 @@ export default function RallyCalendar({
           type="button"
           onClick={() => navigateMonth(1)}
           aria-label="Mes següent"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-gray-950 bg-gray-950 text-white shadow-md transition hover:border-red-600 hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:h-14 sm:w-14"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-gray-950 bg-gray-950 text-white shadow-md transition hover:border-red-600 hover:bg-red-600 active:scale-95 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:h-14 sm:w-14"
         >
           <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -685,7 +685,10 @@ export default function RallyCalendar({
         </div>
 
         {/* Cel·les dels dies agrupades per setmana (dies d'un mateix esdeveniment fusionats en una sola casella) */}
-        <div className="flex flex-col gap-px bg-gray-200">
+        <div
+          key={`${viewYear}-${viewMonth}`}
+          className="vc-month-enter flex flex-col gap-px bg-gray-200"
+        >
           {calendarWeeks.map((weekSlots, weekIdx) => (
             <div key={weekIdx} className="grid grid-cols-7 gap-px bg-gray-200">
               {weekSlots.map((slot) => {
@@ -770,7 +773,7 @@ export default function RallyCalendar({
                         }
                       }}
                       title={`${ev.name.trim()} (${meta.label})`}
-                      className={`flex-1 w-full ${radiusClass} p-2 sm:p-3 flex flex-col justify-between text-left shadow-sm transition cursor-pointer hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-1 ${
+                      className={`flex-1 w-full ${radiusClass} p-2 sm:p-3 flex flex-col justify-between text-left shadow-sm transition duration-200 cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-1 ${
                         meta.cardClass
                       } ${isSelected ? meta.selectedRingClass : ""} ${
                         !hasCurrentMonthDay ? "opacity-60 hover:opacity-95" : isPast ? "opacity-80 hover:opacity-100" : ""
@@ -863,7 +866,7 @@ export default function RallyCalendar({
 
         return (
           <div
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+            className="vc-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setModalEvent(null);
             }}
@@ -872,7 +875,7 @@ export default function RallyCalendar({
               role="dialog"
               aria-modal="true"
               aria-labelledby="calendar-event-dialog-title"
-              className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-t-8 border-yellow-400 bg-white shadow-2xl"
+              className="vc-modal-panel relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-t-8 border-yellow-400 bg-white shadow-2xl"
             >
               {/* CAPÇALERA DE LA PROVA */}
               <div className="relative bg-gray-950 px-6 py-5 text-white sm:px-8 sm:py-6">
@@ -1115,10 +1118,15 @@ export default function RallyCalendar({
                 </button>
                 <Link
                   href={moreInfoContactUrl}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-2.5 text-xs font-black uppercase text-white shadow transition hover:bg-red-700"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-2.5 text-xs font-black uppercase text-white shadow transition hover:bg-red-700 active:scale-[0.98]"
                 >
                   <span>Demanar més informació</span>
-                  <span aria-hidden="true">&rarr;</span>
+                  <span
+                    aria-hidden="true"
+                    className="inline-block transition-transform duration-200 group-hover:translate-x-1"
+                  >
+                    &rarr;
+                  </span>
                 </Link>
               </div>
             </div>
@@ -1129,7 +1137,7 @@ export default function RallyCalendar({
       {/* MODAL DE SOL·LICITUD DE RESERVA */}
       {bookingModalOpen && bookingEvent && bookingCar && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="vc-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setBookingModalOpen(false);
           }}
@@ -1138,7 +1146,7 @@ export default function RallyCalendar({
             role="dialog"
             aria-modal="true"
             aria-labelledby="calendar-booking-dialog-title"
-            className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border-t-8 border-yellow-400 bg-white p-6 shadow-2xl sm:p-8"
+            className="vc-modal-panel relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border-t-8 border-yellow-400 bg-white p-6 shadow-2xl sm:p-8"
           >
             <button
               type="button"

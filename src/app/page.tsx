@@ -1,5 +1,7 @@
+import { CSSProperties } from "react";
 import Link from "next/link";
 import PageShell from "../components/PageShell";
+import Reveal from "../components/Reveal";
 
 export const revalidate = 30;
 
@@ -11,30 +13,46 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_35%,rgba(220,38,38,.42),transparent_48%)]" />
         <div className="relative mx-auto grid w-full max-w-7xl gap-10 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:py-14 lg:px-8">
           <div>
-            <p className="font-display text-sm font-extrabold uppercase italic tracking-[.28em] text-yellow-400 sm:text-base">
+            <p
+              style={{ "--vc-delay": "20ms" } as CSSProperties}
+              className="vc-hero-left font-display text-sm font-extrabold uppercase italic tracking-[.28em] text-yellow-400 sm:text-base"
+            >
               VELOCICAT JUNIOR TEAM
             </p>
             <h1 className="mt-3 font-display text-4xl font-black uppercase italic leading-[1.03] tracking-tight sm:text-5xl xl:text-[3.35rem]">
-              <span className="block text-white">Vols convertir-te en pilot?</span>
-              <span className="mt-1 block text-[#e11d24]">Nosaltres t&apos;ho posem fàcil!</span>
+              <span
+                style={{ "--vc-delay": "100ms" } as CSSProperties}
+                className="vc-hero-up block text-white"
+              >
+                Vols convertir-te en pilot?
+              </span>
+              <span
+                style={{ "--vc-delay": "200ms" } as CSSProperties}
+                className="vc-hero-up mt-1 block text-[#e11d24]"
+              >
+                Nosaltres t&apos;ho posem fàcil!
+              </span>
             </h1>
 
-            <div className="mt-8 flex flex-wrap gap-3.5 sm:gap-4">
+            <div
+              style={{ "--vc-delay": "300ms" } as CSSProperties}
+              className="vc-hero-up mt-8 flex flex-wrap gap-3.5 sm:gap-4"
+            >
               <Link
                 href="/junior-racing-team"
-                className="rounded-xl bg-yellow-400 px-7 py-3.5 text-sm font-black uppercase tracking-wide text-red-700 shadow-lg transition hover:bg-yellow-300"
+                className="rounded-xl bg-yellow-400 px-7 py-3.5 text-sm font-black uppercase tracking-wide text-red-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-yellow-300 active:scale-[0.98]"
               >
                 Corre amb nosaltres
               </Link>
               <Link
                 href="/rallys"
-                className="rounded-xl border-2 border-white px-7 py-3.5 text-sm font-black uppercase tracking-wide text-white transition hover:border-yellow-400 hover:text-yellow-400"
+                className="rounded-xl border-2 border-white px-7 py-3.5 text-sm font-black uppercase tracking-wide text-white transition hover:-translate-y-0.5 hover:border-yellow-400 hover:text-yellow-400 active:scale-[0.98]"
               >
                 Calendari
               </Link>
               <a
                 href="#escuderia"
-                className="rounded-xl border-2 border-white/25 bg-white/5 px-6 py-3.5 text-sm font-black uppercase tracking-wide text-gray-200 transition hover:border-white hover:text-white"
+                className="rounded-xl border-2 border-white/25 bg-white/5 px-6 py-3.5 text-sm font-black uppercase tracking-wide text-gray-200 transition hover:-translate-y-0.5 hover:border-white hover:text-white active:scale-[0.98]"
               >
                 L&apos;escuderia
               </a>
@@ -42,7 +60,10 @@ export default async function Home() {
           </div>
 
           {/* TARGETA DRETA: CORRE SOTA EL NOM DE VELOCICAT */}
-          <div className="rounded-3xl border-2 border-yellow-400/50 bg-white/5 p-6 shadow-2xl backdrop-blur sm:p-8">
+          <div
+            style={{ "--vc-delay": "200ms" } as CSSProperties}
+            className="vc-hero-right rounded-3xl border-2 border-yellow-400/50 bg-white/5 p-6 shadow-2xl backdrop-blur sm:p-8"
+          >
             <span className="inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
               Escuderia oberta al talent
             </span>
@@ -59,9 +80,15 @@ export default async function Home() {
             </div>
             <Link
               href="/contacte?motiu=Sol%C2%B7licitud%20d%27escuderia"
-              className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-yellow-400 px-6 py-3.5 text-sm font-black uppercase tracking-wide text-red-700 shadow transition hover:bg-yellow-300"
+              className="group mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 px-6 py-3.5 text-sm font-black uppercase tracking-wide text-red-700 shadow transition hover:bg-yellow-300 active:scale-[0.98]"
             >
-              Descobreix com unir-te &rarr;
+              <span>Descobreix com unir-te</span>
+              <span
+                aria-hidden="true"
+                className="inline-block transition-transform duration-200 group-hover:translate-x-1"
+              >
+                &rarr;
+              </span>
             </Link>
           </div>
         </div>
@@ -70,16 +97,18 @@ export default async function Home() {
       {/* SECCIÓ L'ESCUDERIA (ESPAI PREPARAT PER AL TEXT DEFINITIU) */}
       <section
         id="escuderia"
-        className="scroll-mt-24 border-t-4 border-yellow-400 bg-white py-20 sm:py-28"
+        className="scroll-mt-24 overflow-x-clip border-t-4 border-yellow-400 bg-white py-20 sm:py-28"
       >
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <p className="font-display text-sm font-extrabold uppercase italic tracking-[.22em] text-red-600">
-            VelociCAT Junior Team
-          </p>
-          <h2 className="mt-1.5 font-display text-4xl font-black uppercase italic text-gray-950 sm:text-5xl">
-            L&apos;escuderia
-          </h2>
-          <div className="mt-3 h-1.5 w-20 bg-red-600" />
+          <Reveal variant="up">
+            <p className="font-display text-sm font-extrabold uppercase italic tracking-[.22em] text-red-600">
+              VelociCAT Junior Team
+            </p>
+            <h2 className="mt-1.5 font-display text-4xl font-black uppercase italic text-gray-950 sm:text-5xl">
+              L&apos;escuderia
+            </h2>
+          </Reveal>
+          <Reveal variant="line-x" delay={140} className="mt-3 h-1.5 w-20 bg-red-600" />
 
           {/* AFEGEIX AQUÍ EL TEXT DEFINITIU SOBRE L'ESCUDERIA */}
           <div className="mt-8 min-h-[140px] space-y-4 text-lg leading-relaxed text-gray-700" />

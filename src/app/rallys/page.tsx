@@ -1,6 +1,8 @@
+import { CSSProperties } from "react";
 import type { Metadata } from "next";
 import PageShell from "../../components/PageShell";
 import RallyCalendar from "../../components/RallyCalendar";
+import Reveal from "../../components/Reveal";
 import { supabase } from "../../utils/supabase";
 
 export const revalidate = 30;
@@ -27,26 +29,39 @@ export default async function Page() {
 
   return (
     <PageShell>
-      <section className="bg-gray-950 text-white">
+      <section className="overflow-hidden bg-gray-950 text-white">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-          <p className="font-black uppercase tracking-[.25em] text-yellow-400">Temporada VelociCAT</p>
-          <h1 className="mt-3 text-5xl font-black uppercase italic sm:text-6xl">
+          <p
+            style={{ "--vc-delay": "0ms" } as CSSProperties}
+            className="vc-hero-up font-black uppercase tracking-[.25em] text-yellow-400"
+          >
+            Temporada VelociCAT
+          </p>
+          <h1
+            style={{ "--vc-delay": "90ms" } as CSSProperties}
+            className="vc-hero-up mt-3 text-5xl font-black uppercase italic sm:text-6xl"
+          >
             Calendari de <span className="text-red-600">rallys</span>
           </h1>
-          <p className="mt-4 max-w-2xl text-lg text-gray-300">
+          <p
+            style={{ "--vc-delay": "180ms" } as CSSProperties}
+            className="vc-hero-up mt-4 max-w-2xl text-lg text-gray-300"
+          >
             Navega mes a mes o selecciona directament el mes i l&apos;any i fes clic sobre qualsevol prova per consultar-ne els detalls, els serveis disponibles o sol·licitar informació.
           </p>
         </div>
       </section>
 
-      <div className="bg-gray-100 py-14 sm:py-16">
-        <RallyCalendar
-          events={events || []}
-          cars={cars || []}
-          bookings={bookings || []}
-          todayIso={todayIso}
-          embedded
-        />
+      <div className="overflow-x-clip bg-gray-100 py-14 sm:py-16">
+        <Reveal variant="up" delay={60}>
+          <RallyCalendar
+            events={events || []}
+            cars={cars || []}
+            bookings={bookings || []}
+            todayIso={todayIso}
+            embedded
+          />
+        </Reveal>
       </div>
     </PageShell>
   );

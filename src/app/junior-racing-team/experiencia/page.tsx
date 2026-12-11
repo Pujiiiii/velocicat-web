@@ -1,6 +1,8 @@
+import { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import PageShell from "../../../components/PageShell";
+import Reveal from "../../../components/Reveal";
 
 export const metadata: Metadata = {
   title: "Experiència Junior Team Promoció | VelociCAT Junior Team",
@@ -18,12 +20,16 @@ export default function ExperienciaJuniorPage() {
         <div className="relative mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <Link
             href="/junior-racing-team"
-            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-black uppercase text-yellow-400 transition hover:border-yellow-400 hover:bg-white/10"
+            style={{ "--vc-delay": "0ms" } as CSSProperties}
+            className="vc-hero-left inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-black uppercase text-yellow-400 transition hover:border-yellow-400 hover:bg-white/10 active:scale-[0.98]"
           >
             &larr; Tornar a Junior Team
           </Link>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div
+            style={{ "--vc-delay": "80ms" } as CSSProperties}
+            className="vc-hero-up mt-8 flex flex-wrap items-center gap-3"
+          >
             <img
               src="/images/junior-team-logo.png"
               alt="Junior Team"
@@ -33,18 +39,24 @@ export default function ExperienciaJuniorPage() {
               Promoció · Iniciació a la competició
             </p>
           </div>
-          <h1 className="mt-3 text-4xl font-black uppercase italic leading-tight sm:text-6xl">
+          <h1
+            style={{ "--vc-delay": "160ms" } as CSSProperties}
+            className="vc-hero-up mt-3 text-4xl font-black uppercase italic leading-tight sm:text-6xl"
+          >
             Viu l&apos;experiència dels teus primers passos al <span className="text-red-600">ral·li</span>
           </h1>
-          <p className="mt-5 max-w-3xl text-base leading-relaxed text-gray-300 sm:text-lg">
+          <p
+            style={{ "--vc-delay": "240ms" } as CSSProperties}
+            className="vc-hero-up mt-5 max-w-3xl text-base leading-relaxed text-gray-300 sm:text-lg"
+          >
             El programa <strong className="text-white">Junior Team Promoció</strong> està pensat per a pilots que volen debutar o guanyar experiència real en competició oficial amb seguretat, estructura i el suport directe de l&apos;equip VelociCAT Junior Team.
           </p>
         </div>
       </section>
 
       {/* QUÈ INCLOU L'EXPERIÈNCIA */}
-      <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="max-w-3xl">
+      <section className="mx-auto max-w-5xl overflow-x-clip px-4 py-16 sm:px-6 lg:px-8">
+        <Reveal variant="up" className="max-w-3xl">
           <p className="text-xs font-black uppercase tracking-[.25em] text-red-600">
             Com funciona el programa
           </p>
@@ -54,7 +66,7 @@ export default function ExperienciaJuniorPage() {
           <p className="mt-4 text-base leading-relaxed text-gray-700">
             T&apos;acompanyem des de la preparació prèvia fins a l&apos;arribada al parc tancat perquè només t&apos;hagis de centrar en aprendre, gaudir del crono i créixer com a pilot.
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {[
@@ -78,50 +90,57 @@ export default function ExperienciaJuniorPage() {
               title: "Seguiment i evolució esportiva",
               desc: "Anàlisi de sensacions, consells de pilotatge entre trams i una base sòlida per fer el salt progressiu a rally-sprints, pujades en costa i la Promoció de Focus.",
             },
-          ].map((item) => (
-            <div
-              key={item.step}
-              className="rounded-2xl border-2 border-gray-100 bg-white p-6 shadow-sm transition hover:border-yellow-400"
-            >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gray-950 font-black italic text-yellow-400">
-                {item.step}
-              </span>
-              <h3 className="mt-4 text-xl font-black uppercase italic text-gray-950">
-                {item.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-gray-600">{item.desc}</p>
-            </div>
+          ].map((item, idx) => (
+            <Reveal key={item.step} variant="up" delay={idx * 100}>
+              <div className="h-full rounded-2xl border-2 border-gray-100 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-400 hover:shadow-md">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gray-950 font-black italic text-yellow-400">
+                  {item.step}
+                </span>
+                <h3 className="mt-4 text-xl font-black uppercase italic text-gray-950">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-gray-600">{item.desc}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
 
         {/* CTA FINAL + TORNAR ENRERE */}
-        <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-3xl bg-gray-950 p-8 text-white shadow-xl md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-black uppercase tracking-widest text-yellow-400">
-              Preparat per començar?
-            </p>
-            <h3 className="mt-2 text-2xl font-black uppercase italic sm:text-3xl">
-              Demana informació sobre Junior Team Promoció
-            </h3>
-            <p className="mt-2 text-sm text-gray-300">
-              Explica&apos;ns quines proves t&apos;agradaria fer i t&apos;enviarem totes les condicions sense compromís.
-            </p>
+        <Reveal variant="scale" delay={100}>
+          <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-3xl bg-gray-950 p-8 text-white shadow-xl md:flex-row md:items-center">
+            <div>
+              <p className="text-xs font-black uppercase tracking-widest text-yellow-400">
+                Preparat per començar?
+              </p>
+              <h3 className="mt-2 text-2xl font-black uppercase italic sm:text-3xl">
+                Demana informació sobre Junior Team Promoció
+              </h3>
+              <p className="mt-2 text-sm text-gray-300">
+                Explica&apos;ns quines proves t&apos;agradaria fer i t&apos;enviarem totes les condicions sense compromís.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <Link
+                href="/contacte?motiu=Junior%20Team%20promoci%C3%B3"
+                className="group inline-flex items-center gap-1.5 rounded-xl bg-yellow-400 px-6 py-3.5 text-xs font-black uppercase text-gray-950 shadow transition hover:bg-yellow-300 active:scale-[0.98]"
+              >
+                <span>Sol·licitar informació</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-block transition-transform duration-200 group-hover:translate-x-1"
+                >
+                  &rarr;
+                </span>
+              </Link>
+              <Link
+                href="/junior-racing-team"
+                className="rounded-xl border border-white/25 px-5 py-3.5 text-xs font-black uppercase text-white transition hover:border-yellow-400 hover:text-yellow-400 active:scale-[0.98]"
+              >
+                &larr; Tornar enrere
+              </Link>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
-            <Link
-              href="/contacte?motiu=Junior%20Team%20promoci%C3%B3"
-              className="rounded-xl bg-yellow-400 px-6 py-3.5 text-xs font-black uppercase text-gray-950 shadow transition hover:bg-yellow-300"
-            >
-              Sol·licitar informació &rarr;
-            </Link>
-            <Link
-              href="/junior-racing-team"
-              className="rounded-xl border border-white/25 px-5 py-3.5 text-xs font-black uppercase text-white transition hover:border-yellow-400 hover:text-yellow-400"
-            >
-              &larr; Tornar enrere
-            </Link>
-          </div>
-        </div>
+        </Reveal>
       </section>
     </PageShell>
   );

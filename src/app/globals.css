@@ -6,6 +6,11 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-sans);
 }
@@ -14,4 +19,491 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
+}
+
+/* ============================================================================
+   VELOCICAT MOTORSPORT MOTION SYSTEM (GPU transform/opacity/clip-path only)
+   ============================================================================ */
+
+/* --- 1. Immediate above-the-fold Hero animations (no JS hydration delay) --- */
+@keyframes vc-hero-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vc-hero-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vc-hero-right {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vc-banner-settle {
+  from {
+    opacity: 0.45;
+    transform: translate3d(22px, 0, 0) scale(1.045);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vc-line-draw-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.vc-hero-up {
+  animation: vc-hero-up 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-delay, 0ms) both;
+}
+
+.vc-hero-left {
+  animation: vc-hero-left 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-delay, 0ms) both;
+}
+
+.vc-hero-right {
+  animation: vc-hero-right 660ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-delay, 0ms) both;
+}
+
+.vc-banner-settle {
+  transform-origin: right center;
+  animation: vc-banner-settle 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (max-width: 767px) {
+  .vc-hero-left,
+  .vc-hero-right {
+    animation-name: vc-hero-up;
+  }
+
+  .vc-banner-settle {
+    animation-duration: 750ms;
+  }
+}
+
+/* --- 2. Scroll-triggered generic <Reveal /> system --- */
+.vc-reveal {
+  opacity: 0;
+  transition-property: opacity, transform;
+  transition-duration: var(--vc-duration, 620ms);
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--vc-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.vc-reveal[data-variant="up"] {
+  transform: translate3d(0, 22px, 0);
+}
+
+.vc-reveal[data-variant="left"] {
+  transform: translate3d(-26px, 0, 0);
+}
+
+.vc-reveal[data-variant="right"] {
+  transform: translate3d(26px, 0, 0);
+}
+
+.vc-reveal[data-variant="scale"] {
+  transform: translate3d(0, 14px, 0) scale(0.96);
+}
+
+.vc-reveal[data-variant="line-x"] {
+  opacity: 1;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.vc-reveal[data-variant="line-y"] {
+  opacity: 1;
+  transform: scaleY(0);
+  transform-origin: top center;
+}
+
+.vc-reveal[data-variant="crown"] {
+  transform: scale(0.72) rotate(-8deg);
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* On narrow mobile screens, stacked lateral reveals become clean vertical reveals unless mobileKeep="true" */
+@media (max-width: 767px) {
+  .vc-reveal[data-variant="left"]:not([data-mobile-keep="true"]),
+  .vc-reveal[data-variant="right"]:not([data-mobile-keep="true"]) {
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+.vc-reveal[data-vc-shown="true"] {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* --- 3. Junior Team dark strip: ELS NOSTRES SERVEIS (L -> R choreography) --- */
+.vc-service-item {
+  opacity: 0;
+  transform: translate3d(-24px, 0, 0);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-delay, 0ms),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.vc-service-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1) 140ms;
+}
+
+.vc-service-slash {
+  opacity: 0;
+  transform: skewX(-18deg) scaleY(0);
+  transform-origin: top center;
+  transition:
+    opacity 380ms ease-out var(--vc-slash-delay, 160ms),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-slash-delay, 160ms);
+}
+
+.vc-services-strip[data-vc-shown="true"] .vc-service-item {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+.vc-services-strip[data-vc-shown="true"] .vc-service-bar {
+  transform: scaleX(1);
+}
+
+.vc-services-strip[data-vc-shown="true"] .vc-service-slash {
+  opacity: 1;
+  transform: skewX(-18deg) scaleY(1);
+}
+
+@media (max-width: 1023px) {
+  .vc-service-item {
+    transform: translate3d(-16px, 10px, 0);
+    transition-duration: 480ms;
+  }
+}
+
+/* --- 4. Junior Team bottom section: Ford Focus driving R -> L & wake reveal --- */
+@keyframes vc-focus-drive-desktop {
+  0% {
+    opacity: 0;
+    transform: translate3d(220%, 6px, 0) scale(0.97);
+  }
+  10% {
+    opacity: 1;
+    transform: translate3d(170%, 4px, 0) scale(0.985);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(8%, -1px, 0) scale(1.004);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vc-focus-drive-mobile {
+  0% {
+    opacity: 0;
+    transform: translate3d(88%, 4px, 0) scale(0.98);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(66%, 2px, 0) scale(0.99);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(3%, -1px, 0) scale(1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Desktop (>= 1024px): coordinated single timeline where car crosses right -> left */
+@media (min-width: 1024px) {
+  .vc-focus-car {
+    opacity: 0;
+    transform: translate3d(220%, 6px, 0) scale(0.97);
+    will-change: transform, opacity;
+  }
+
+  .vc-focus-section[data-vc-drive="true"] .vc-focus-car {
+    animation: vc-focus-drive-desktop 1250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .vc-focus-slash {
+    opacity: 0;
+    transform: skewX(-18deg) scaleY(0);
+    transform-origin: top center;
+    transition:
+      opacity 360ms ease-out 780ms,
+      transform 460ms cubic-bezier(0.22, 1, 0.36, 1) 780ms;
+  }
+
+  .vc-focus-section[data-vc-drive="true"] .vc-focus-slash {
+    opacity: 1;
+    transform: skewX(-18deg) scaleY(1);
+  }
+
+  /* Red CTA card (Column 3, right) unveils behind the car's dust trail (R -> L wipe) */
+  .vc-focus-cta {
+    opacity: 0;
+    clip-path: inset(0 0 0 100% round 1rem);
+    transform: translate3d(16px, 0, 0);
+    transition:
+      opacity 420ms ease-out 160ms,
+      clip-path 620ms cubic-bezier(0.22, 1, 0.36, 1) 160ms,
+      transform 620ms cubic-bezier(0.22, 1, 0.36, 1) 160ms;
+  }
+
+  .vc-focus-section[data-vc-drive="true"] .vc-focus-cta {
+    opacity: 1;
+    clip-path: inset(0 0 0 0% round 1rem);
+    transform: translate3d(0, 0, 0);
+  }
+
+  /* Specs block (Column 2, center) unveils next in the car's wake */
+  .vc-focus-specs-head {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+    transform: translate3d(18px, 0, 0);
+    transition:
+      opacity 420ms ease-out 380ms,
+      clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1) 380ms,
+      transform 600ms cubic-bezier(0.22, 1, 0.36, 1) 380ms;
+  }
+
+  .vc-focus-section[data-vc-drive="true"] .vc-focus-specs-head {
+    opacity: 1;
+    clip-path: inset(0 0 0 0%);
+    transform: translate3d(0, 0, 0);
+  }
+
+  .vc-focus-specs-bar {
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1) 620ms;
+  }
+
+  .vc-focus-section[data-vc-drive="true"] .vc-focus-specs-bar {
+    transform: scaleX(1);
+  }
+
+  .vc-focus-spec-row {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+    transition:
+      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-row-delay, 560ms),
+      transform 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-row-delay, 560ms);
+  }
+
+  .vc-focus-section[data-vc-drive="true"] .vc-focus-spec-row {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Mobile & Tablet (< 1024px): stacked vertical reading flow, car still drives in R -> L cleanly */
+@media (max-width: 1023px) {
+  .vc-focus-car {
+    opacity: 0;
+    transform: translate3d(88%, 4px, 0) scale(0.98);
+    will-change: transform, opacity;
+  }
+
+  .vc-focus-car-wrap[data-vc-mobile-shown="true"] .vc-focus-car {
+    animation: vc-focus-drive-mobile 880ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .vc-focus-slash {
+    opacity: 0;
+    transform: skewX(-18deg) scaleY(0);
+    transform-origin: top center;
+    transition:
+      opacity 320ms ease-out 520ms,
+      transform 420ms cubic-bezier(0.22, 1, 0.36, 1) 520ms;
+  }
+
+  .vc-focus-car-wrap[data-vc-mobile-shown="true"] .vc-focus-slash {
+    opacity: 1;
+    transform: skewX(-18deg) scaleY(1);
+  }
+
+  .vc-focus-specs-head {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    transition:
+      opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vc-focus-specs-wrap[data-vc-mobile-shown="true"] .vc-focus-specs-head {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .vc-focus-specs-bar {
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1) 180ms;
+  }
+
+  .vc-focus-specs-wrap[data-vc-mobile-shown="true"] .vc-focus-specs-bar {
+    transform: scaleX(1);
+  }
+
+  .vc-focus-spec-row {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    transition:
+      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-mobile-row-delay, 160ms),
+      transform 440ms cubic-bezier(0.22, 1, 0.36, 1) var(--vc-mobile-row-delay, 160ms);
+  }
+
+  .vc-focus-specs-wrap[data-vc-mobile-shown="true"] .vc-focus-spec-row {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .vc-focus-cta {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.98);
+    transition:
+      opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vc-focus-cta[data-vc-mobile-shown="true"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* --- 5. Calendar transitions, dropdowns & modals --- */
+@keyframes vc-month-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vc-dropdown-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vc-modal-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vc-modal-panel {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.vc-month-enter {
+  animation: vc-month-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vc-dropdown-enter {
+  animation: vc-dropdown-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vc-modal-backdrop {
+  animation: vc-modal-backdrop 180ms ease-out both;
+}
+
+.vc-modal-panel {
+  animation: vc-modal-panel 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* --- 6. Accessibility: respect user preference for reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .vc-hero-up,
+  .vc-hero-left,
+  .vc-hero-right,
+  .vc-banner-settle,
+  .vc-reveal,
+  .vc-service-item,
+  .vc-service-bar,
+  .vc-service-slash,
+  .vc-focus-car,
+  .vc-focus-slash,
+  .vc-focus-cta,
+  .vc-focus-specs-head,
+  .vc-focus-specs-bar,
+  .vc-focus-spec-row,
+  .vc-month-enter,
+  .vc-dropdown-enter,
+  .vc-modal-backdrop,
+  .vc-modal-panel {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    animation: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+
+  .vc-service-slash,
+  .vc-focus-slash {
+    transform: skewX(-18deg) !important;
+  }
 }

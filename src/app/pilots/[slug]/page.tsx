@@ -1,8 +1,10 @@
+import { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
 import LaurelBadge from "../../../components/LaurelBadge";
+import Reveal from "../../../components/Reveal";
 import { supabase } from "../../../utils/supabase";
 
 export const revalidate = 60;
@@ -105,28 +107,31 @@ export default async function Page({ params }: Props) {
   return (
     <PageShell>
       {/* CAPÇALERA DEL PILOT */}
-      <section className="bg-gray-950 text-white">
+      <section className="overflow-hidden bg-gray-950 text-white">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
           <Link
             href="/pilots"
-            className="mb-8 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-black uppercase text-yellow-400 transition hover:border-yellow-400 hover:bg-white/10"
+            style={{ "--vc-delay": "0ms" } as CSSProperties}
+            className="vc-hero-left mb-8 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-black uppercase text-yellow-400 transition hover:border-yellow-400 hover:bg-white/10 active:scale-[0.98]"
           >
             &larr; Tornar a pilots
           </Link>
 
           <div className="grid gap-10 md:grid-cols-2 md:items-center">
-            {p.photo_url ? (
-              <img
-                src={p.photo_url}
-                alt={p.name}
-                className="h-[360px] sm:h-[420px] w-full rounded-2xl object-cover object-top shadow-xl"
-              />
-            ) : (
-              <div className="flex h-[320px] sm:h-[420px] items-center justify-center rounded-2xl bg-gray-800 text-8xl font-black text-yellow-400">
-                #{p.number || "—"}
-              </div>
-            )}
-            <div>
+            <div style={{ "--vc-delay": "80ms" } as CSSProperties} className="vc-hero-left">
+              {p.photo_url ? (
+                <img
+                  src={p.photo_url}
+                  alt={p.name}
+                  className="h-[360px] sm:h-[420px] w-full rounded-2xl object-cover object-top shadow-xl"
+                />
+              ) : (
+                <div className="flex h-[320px] sm:h-[420px] items-center justify-center rounded-2xl bg-gray-800 text-8xl font-black text-yellow-400">
+                  #{p.number || "—"}
+                </div>
+              )}
+            </div>
+            <div style={{ "--vc-delay": "150ms" } as CSSProperties} className="vc-hero-right">
               <p className="font-black uppercase tracking-wider text-yellow-400">
                 {p.number ? `#${p.number} · ` : ""}
                 {p.role || "Pilot"}
@@ -144,19 +149,19 @@ export default async function Page({ params }: Props) {
       </section>
 
       {/* PALMARÈS I COTXES */}
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
-        <div className="border-b border-gray-200 pb-4">
+      <section className="mx-auto max-w-6xl overflow-x-clip px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+        <Reveal variant="up" className="border-b border-gray-200 pb-4">
           <p className="text-xs font-black uppercase tracking-[.25em] text-red-600">
             Trajectòria i garatge
           </p>
           <h2 className="mt-1 text-3xl font-black uppercase italic text-gray-950 sm:text-4xl">
             Palmarès i cotxes
           </h2>
-        </div>
+        </Reveal>
 
         {/* 1. COTXES EN PROPIETAT */}
         <div className="mt-10">
-          <div className="flex items-center justify-between gap-4">
+          <Reveal variant="up" className="flex items-center justify-between gap-4">
             <h3 className="text-xl font-black uppercase italic text-gray-900">
               Cotxes en propietat
             </h3>
@@ -165,39 +170,40 @@ export default async function Page({ params }: Props) {
                 {ownedCars.length} {ownedCars.length === 1 ? "vehicle" : "vehicles"}
               </span>
             )}
-          </div>
+          </Reveal>
 
           {ownedCars.length > 0 ? (
             <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {ownedCars.map((car) => (
-                <article
-                  key={car.id}
-                  className="overflow-hidden rounded-2xl border-2 border-gray-200 bg-white shadow-sm transition hover:border-yellow-400 hover:shadow-md"
-                >
-                  {car.photos?.[0] ? (
-                    <img
-                      src={car.photos[0]}
-                      alt={car.model}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-48 w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-48 items-center justify-center bg-gray-900 text-sm font-black uppercase text-gray-500">
-                      Sense fotografia
-                    </div>
-                  )}
-                  <div className="p-5">
-                    {car.fia_group && (
-                      <span className="inline-block rounded bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
-                        {car.fia_group}
-                      </span>
+              {ownedCars.map((car, idx) => (
+                <Reveal key={car.id} variant="up" delay={(idx % 3) * 85}>
+                  <article className="group h-full overflow-hidden rounded-2xl border-2 border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-400 hover:shadow-md">
+                    {car.photos?.[0] ? (
+                      <div className="overflow-hidden">
+                        <img
+                          src={car.photos[0]}
+                          alt={car.model}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-48 w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex h-48 items-center justify-center bg-gray-900 text-sm font-black uppercase text-gray-500">
+                        Sense fotografia
+                      </div>
                     )}
-                    <h4 className="mt-2 text-xl font-black uppercase italic text-gray-950">
-                      {car.model}
-                    </h4>
-                  </div>
-                </article>
+                    <div className="p-5">
+                      {car.fia_group && (
+                        <span className="inline-block rounded bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
+                          {car.fia_group}
+                        </span>
+                      )}
+                      <h4 className="mt-2 text-xl font-black uppercase italic text-gray-950">
+                        {car.model}
+                      </h4>
+                    </div>
+                  </article>
+                </Reveal>
               ))}
             </div>
           ) : (
@@ -209,7 +215,7 @@ export default async function Page({ params }: Props) {
 
         {/* 2. RESULTATS DESTACABLES AMB CORONES DE LLAURER (OR, PLATA, BRONZE) */}
         <div className="mt-14">
-          <div className="flex items-center justify-between gap-4">
+          <Reveal variant="up" className="flex items-center justify-between gap-4">
             <h3 className="text-xl font-black uppercase italic text-gray-900">
               Resultats destacables
             </h3>
@@ -218,11 +224,11 @@ export default async function Page({ params }: Props) {
                 {results.length} {results.length === 1 ? "resultat" : "resultats"}
               </span>
             )}
-          </div>
+          </Reveal>
 
           <div className="mt-5 space-y-4">
             {results.length ? (
-              results.map((x) => {
+              results.map((x, idx) => {
                 const isFinished = !x.status || x.status === "finished";
                 const podiumPosition = isFinished
                   ? x.category_position && x.category_position <= 3
@@ -231,69 +237,73 @@ export default async function Page({ params }: Props) {
                     ? x.overall_position
                     : null
                   : null;
+                const rowDelay = Math.min(idx, 5) * 65;
 
                 return (
-                  <article
-                    key={x.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-gray-300 hover:shadow-md"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-gray-950 px-2 py-0.5 text-xs font-black uppercase text-yellow-400">
-                          {x.season}
-                        </span>
-                        {x.category && (
-                          <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700">
-                            {x.category}
+                  <Reveal key={x.id} variant="up" delay={rowDelay}>
+                    <article className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-md">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded bg-gray-950 px-2 py-0.5 text-xs font-black uppercase text-yellow-400">
+                            {x.season}
                           </span>
+                          {x.category && (
+                            <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700">
+                              {x.category}
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-lg font-black uppercase italic text-gray-950 sm:text-xl">
+                          {x.rally_events?.name || "Rally"}
+                        </h4>
+                        {x.rally_cars?.model && (
+                          <p className="text-xs font-bold uppercase text-gray-500">
+                            {x.rally_cars.model}
+                          </p>
                         )}
+                        {(x.time || x.gap) && (
+                          <p className="text-xs font-mono font-bold text-gray-600">
+                            ⏱️ {x.time || "—"}
+                            {x.gap ? ` · Dif: ${x.gap}` : ""}
+                          </p>
+                        )}
+                        {x.summary && <p className="pt-1 text-sm italic text-gray-600">{x.summary}</p>}
                       </div>
-                      <h4 className="text-lg font-black uppercase italic text-gray-950 sm:text-xl">
-                        {x.rally_events?.name || "Rally"}
-                      </h4>
-                      {x.rally_cars?.model && (
-                        <p className="text-xs font-bold uppercase text-gray-500">
-                          {x.rally_cars.model}
-                        </p>
-                      )}
-                      {(x.time || x.gap) && (
-                        <p className="text-xs font-mono font-bold text-gray-600">
-                          ⏱️ {x.time || "—"}
-                          {x.gap ? ` · Dif: ${x.gap}` : ""}
-                        </p>
-                      )}
-                      {x.summary && <p className="pt-1 text-sm italic text-gray-600">{x.summary}</p>}
-                    </div>
 
-                    <div className="flex items-center gap-3">
-                      <LaurelBadge position={podiumPosition} size="md" />
-                      <div className="text-right">
-                        <span className="block text-2xl font-black text-red-600 sm:text-3xl">
-                          {x.status === "dnf"
-                            ? "DNF"
-                            : x.status === "dsq"
-                            ? "DSQ"
-                            : x.status === "dns"
-                            ? "DNS"
-                            : x.category_position
-                            ? `P${x.category_position}`
-                            : x.overall_position
-                            ? `P${x.overall_position}`
-                            : "Classificat"}
-                        </span>
-                        {x.category_position && x.overall_position && (
-                          <span className="block text-xs font-bold uppercase text-gray-500">
-                            P{x.overall_position} general
-                          </span>
+                      <div className="flex items-center gap-3">
+                        {podiumPosition && (
+                          <Reveal variant="crown" delay={rowDelay + 170}>
+                            <LaurelBadge position={podiumPosition} size="md" />
+                          </Reveal>
                         )}
-                        {!x.category_position && x.overall_position && (
-                          <span className="block text-xs font-bold uppercase text-gray-500">
-                            General
+                        <div className="text-right">
+                          <span className="block text-2xl font-black text-red-600 sm:text-3xl">
+                            {x.status === "dnf"
+                              ? "DNF"
+                              : x.status === "dsq"
+                              ? "DSQ"
+                              : x.status === "dns"
+                              ? "DNS"
+                              : x.category_position
+                              ? `P${x.category_position}`
+                              : x.overall_position
+                              ? `P${x.overall_position}`
+                              : "Classificat"}
                           </span>
-                        )}
+                          {x.category_position && x.overall_position && (
+                            <span className="block text-xs font-bold uppercase text-gray-500">
+                              P{x.overall_position} general
+                            </span>
+                          )}
+                          {!x.category_position && x.overall_position && (
+                            <span className="block text-xs font-bold uppercase text-gray-500">
+                              General
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </article>
+                    </article>
+                  </Reveal>
                 );
               })
             ) : (

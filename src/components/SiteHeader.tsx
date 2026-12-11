@@ -107,7 +107,7 @@ export default function SiteHeader() {
           <nav
             id="mobile-navigation"
             aria-label="Navegació mòbil"
-            className="border-t border-gray-200 bg-white px-4 pb-5 lg:hidden"
+            className="vc-dropdown-enter border-t border-gray-200 bg-white px-4 pb-5 lg:hidden"
           >
             {links.map(({ label, href }) => {
               const active = isLinkActive(href);

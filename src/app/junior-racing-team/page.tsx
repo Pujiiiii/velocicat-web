@@ -1,6 +1,9 @@
+import { CSSProperties } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import PageShell from "../../components/PageShell";
+import Reveal from "../../components/Reveal";
+import JuniorServicesStrip from "../../components/JuniorServicesStrip";
+import FocusDriveSection from "../../components/FocusDriveSection";
 import { supabase } from "../../utils/supabase";
 
 export const revalidate = 60;
@@ -45,11 +48,11 @@ export default async function JuniorRacingTeamPage() {
       {/* 1. BANNER SUPERIOR: FONS NEGRE ESQUERRA + FOCUS PANORÀMIC HD ENGANXAT A LA VORA DRETA */}
       <section className="relative overflow-hidden bg-[#0a0a0c] text-white">
         {/* Imatge panoràmica HD (1024x321) ancorada directament a la vora dreta de tota la pantalla (sense franja negra a la dreta en cap zoom) */}
-        <div className="pointer-events-none absolute inset-y-0 right-0 h-full w-full md:w-auto md:aspect-[1024/321]">
+        <div className="pointer-events-none absolute inset-y-0 right-0 h-full w-full overflow-hidden md:w-auto md:aspect-[1024/321]">
           <img
             src="/images/focus-banner.jpg"
             alt="Ford Focus VelociCAT Junior Team"
-            className="h-full w-full object-cover object-[52%_center] md:object-center"
+            className="vc-banner-settle h-full w-full object-cover object-[52%_center] md:object-center"
           />
           {/* Transició suau entre el fons negre i el mur de pedra, desplaçant-se conjuntament amb la foto */}
           <div
@@ -73,13 +76,20 @@ export default async function JuniorRacingTeamPage() {
             <img
               src="/images/junior-team-logo.png"
               alt="Junior Team"
-              className="mb-2.5 h-11 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-14 lg:h-[3.75rem]"
+              style={{ "--vc-delay": "40ms" } as CSSProperties}
+              className="vc-hero-left mb-2.5 h-11 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-14 lg:h-[3.75rem]"
             />
             <h1 className="font-display text-2xl font-black uppercase italic leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.25rem] xl:text-[2.45rem] 2xl:text-[2.65rem]">
-              <span className="block text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+              <span
+                style={{ "--vc-delay": "140ms" } as CSSProperties}
+                className="vc-hero-up block text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+              >
                 Vols convertir-te en pilot?
               </span>
-              <span className="block text-[#e11d24] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+              <span
+                style={{ "--vc-delay": "240ms" } as CSSProperties}
+                className="vc-hero-up block text-[#e11d24] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+              >
                 Nosaltres t&apos;ho posem fàcil!
               </span>
             </h1>
@@ -88,22 +98,22 @@ export default async function JuniorRacingTeamPage() {
       </section>
 
       {/* 2. SECCIÓ BLANCA: QUI SOM? + PAU RIERA + EL TEU CAMÍ EN COMPETICIÓ */}
-      <section className="bg-white py-10 sm:py-12">
+      <section className="overflow-x-clip bg-white py-10 sm:py-12">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1.02fr_0.96fr_1.08fr] lg:items-center lg:px-8">
           {/* Esquerra: QUI SOM? amb ratlla vermella curta sota el títol */}
-          <div>
+          <Reveal variant="left">
             <h2 className="font-display text-2xl font-black uppercase italic tracking-tight text-gray-950 sm:text-[1.9rem]">
               Qui som?
             </h2>
-            <div className="mt-1.5 h-[3px] w-14 bg-[#dc2626]" />
+            <Reveal variant="line-x" delay={140} className="mt-1.5 h-[3px] w-14 bg-[#dc2626]" />
             <p className="mt-4 text-[15px] leading-relaxed text-gray-800">
               El Junior Team de <strong className="font-bold text-gray-950">VelociCat</strong> és el nostre programa de formació, desenvolupament i suport per a nous pilots que volen iniciar-se i créixer en el món del ral·li, amb l&apos;acompanyament d&apos;un <strong className="font-bold text-gray-950">equip professional i tota l&apos;experiència de</strong> l&apos;escuderia en competició.
             </p>
-          </div>
+          </Reveal>
 
           {/* Centre: Targeta PAU RIERA */}
-          <div className="mx-auto w-full max-w-[330px]">
-            <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-900 shadow-lg">
+          <Reveal variant="scale" delay={120} className="mx-auto w-full max-w-[330px]">
+            <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-900 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-xl">
               <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-gray-800 via-gray-900 to-black">
                 {pauPhoto ? (
                   <img
@@ -142,17 +152,19 @@ export default async function JuniorRacingTeamPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </Reveal>
 
           {/* Dreta: EL TEU CAMÍ EN COMPETICIÓ AMB EL SUPORT DE VELOCICAT */}
           <div>
-            <h2 className="font-display text-xl font-black uppercase italic leading-[1.12] text-gray-950 sm:text-[1.35rem]">
-              El teu camí en competició
-              <br />
-              amb el suport de VelociCat
-            </h2>
+            <Reveal variant="right" delay={140}>
+              <h2 className="font-display text-xl font-black uppercase italic leading-[1.12] text-gray-950 sm:text-[1.35rem]">
+                El teu camí en competició
+                <br />
+                amb el suport de VelociCat
+              </h2>
+            </Reveal>
             <ul className="mt-3.5 divide-y divide-gray-200 border-y border-gray-200">
-              <li className="flex items-center gap-4 py-3">
+              <Reveal as="li" variant="up" delay={200} className="flex items-center gap-4 py-3">
                 <img
                   src="/images/icons/icon-helmet.png"
                   alt=""
@@ -162,8 +174,8 @@ export default async function JuniorRacingTeamPage() {
                 <span className="text-[15px] font-semibold text-gray-900">
                   Formació i promoció de nous pilots.
                 </span>
-              </li>
-              <li className="flex items-center gap-4 py-3">
+              </Reveal>
+              <Reveal as="li" variant="up" delay={290} className="flex items-center gap-4 py-3">
                 <img
                   src="/images/icons/icon-car.png"
                   alt=""
@@ -173,8 +185,8 @@ export default async function JuniorRacingTeamPage() {
                 <span className="text-[15px] font-semibold text-gray-900">
                   Vehicles de competició preparats.
                 </span>
-              </li>
-              <li className="flex items-center gap-4 py-3">
+              </Reveal>
+              <Reveal as="li" variant="up" delay={380} className="flex items-center gap-4 py-3">
                 <img
                   src="/images/icons/icon-tools.png"
                   alt=""
@@ -184,230 +196,17 @@ export default async function JuniorRacingTeamPage() {
                 <span className="text-[15px] font-semibold text-gray-900">
                   Assistència tècnica i mecànica integral.
                 </span>
-              </li>
+              </Reveal>
             </ul>
           </div>
         </div>
       </section>
 
-      {/* 3. FRANJA NEGRA: ELS NOSTRES SERVEIS FIDEL 1:1 A LA CAPTURA */}
-      <section className="bg-[#141517] py-7 text-white sm:py-8">
-        <div className="mx-auto grid max-w-7xl gap-7 px-4 sm:px-6 lg:grid-cols-[auto_1fr_1fr_1fr] lg:items-stretch lg:gap-0 lg:px-8">
-          {/* Títol esquerra (alineat cap a dalt en 2 línies exactes: "ELS NOSTRES" / "SERVEIS") */}
-          <div className="flex flex-col justify-start lg:pr-8 lg:pt-1">
-            <h2 className="font-display text-2xl font-black uppercase italic leading-[1.06] text-white sm:text-[1.75rem]">
-              <span className="block whitespace-nowrap">Els nostres</span>
-              <span className="block whitespace-nowrap">serveis</span>
-            </h2>
-            <div className="mt-2 h-[3px] w-14 bg-[#dc2626]" />
-          </div>
+      {/* 3. FRANJA NEGRA: ELS NOSTRES SERVEIS AMB APARICIÓ SEQÜENCIAL D'ESQUERRA A DRETA */}
+      <JuniorServicesStrip />
 
-          {/* Servei 1: JUNIOR TEAM PROMOCIÓ (títol recte, NO cursiva) */}
-          <div className="relative flex flex-col justify-between border-t border-white/10 pt-5 lg:border-t-0 lg:px-7 lg:pt-0">
-            <span
-              aria-hidden="true"
-              className="hidden lg:block absolute left-0 -inset-y-1 w-[3px] -skew-x-[18deg] bg-[#dc2626]"
-            />
-            <div>
-              <div className="flex items-center gap-3">
-                <img
-                  src="/images/icons/icon-trophy.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-9 w-9 shrink-0 object-contain"
-                />
-                <h3 className="font-display text-base font-extrabold uppercase leading-tight text-white sm:text-[1.08rem]">
-                  Junior Team
-                  <br />
-                  Promoció
-                </h3>
-              </div>
-              <p className="mt-2 text-[13px] leading-snug text-gray-200">
-                Viu l&apos;experiència de la competició i fes els teus primers passos al ral·li.
-              </p>
-            </div>
-            <div className="mt-3.5">
-              <Link
-                href="/junior-racing-team/experiencia"
-                className="inline-flex w-full max-w-[245px] items-center justify-center gap-2 rounded-md bg-[#fde012] px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide text-gray-950 shadow transition hover:bg-yellow-300"
-              >
-                <span>Descobreix l&apos;experiència</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Servei 2: CESSIÓ DEL FORD FOCUS (títol recte, NO cursiva) */}
-          <div className="relative flex flex-col justify-between border-t border-white/10 pt-5 lg:border-t-0 lg:px-7 lg:pt-0">
-            <span
-              aria-hidden="true"
-              className="hidden lg:block absolute left-0 -inset-y-1 w-[3px] -skew-x-[18deg] bg-[#dc2626]"
-            />
-            <div>
-              <div className="flex items-center gap-3">
-                <img
-                  src="/images/icons/icon-car.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-8 w-10 shrink-0 object-contain"
-                />
-                <h3 className="font-display text-base font-extrabold uppercase leading-tight text-white sm:text-[1.08rem]">
-                  Cessió del
-                  <br />
-                  Ford Focus
-                </h3>
-              </div>
-              <p className="mt-2 text-[13px] leading-snug text-gray-200">
-                Cessió del Ford Focus de competició amb assistència inclosa.
-              </p>
-            </div>
-            <div className="mt-3.5">
-              <Link
-                href="/junior-racing-team/ford-focus"
-                className="inline-flex w-full max-w-[245px] items-center justify-center gap-2 rounded-md bg-[#fde012] px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide text-gray-950 shadow transition hover:bg-yellow-300"
-              >
-                <span>Veure fitxa tècnica</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Servei 3: ASSISTÈNCIA TÈCNICA I MECÀNICA (títol recte, NO cursiva) */}
-          <div className="relative flex flex-col justify-between border-t border-white/10 pt-5 lg:border-t-0 lg:pl-7 lg:pt-0">
-            <span
-              aria-hidden="true"
-              className="hidden lg:block absolute left-0 -inset-y-1 w-[3px] -skew-x-[18deg] bg-[#dc2626]"
-            />
-            <div>
-              <div className="flex items-center gap-3">
-                <img
-                  src="/images/icons/icon-tools.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-8 w-9 shrink-0 object-contain"
-                />
-                <h3 className="font-display text-base font-extrabold uppercase leading-tight text-white sm:text-[1.08rem]">
-                  Assistència tècnica
-                  <br />
-                  i mecànica
-                </h3>
-              </div>
-              <p className="mt-2 text-[13px] leading-snug text-gray-200">
-                Suport tècnic i mecànic de vehicles particulars en competició.
-              </p>
-            </div>
-            <div className="mt-3.5">
-              <Link
-                href="/contacte?motiu=Assist%C3%A8ncia%20a%20particular"
-                className="inline-flex w-full max-w-[245px] items-center justify-center gap-2 rounded-md bg-[#fde012] px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide text-gray-950 shadow transition hover:bg-yellow-300"
-              >
-                <span>Sol·licita servei</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. BLOC INFERIOR: FORD FOCUS HD SOBRE BLANC + ESPECIALITATS + COM PODEM AJUDAR-TE? */}
-      <section className="bg-white py-10 sm:py-12">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1.02fr_1.02fr_1.08fr] lg:items-center lg:px-8">
-          {/* Esquerra: línia diagonal vermella + Ford Focus HD amb pols sobre blanc pur */}
-          <div className="relative flex items-center justify-center pl-4">
-            <span
-              aria-hidden="true"
-              className="absolute left-1.5 inset-y-2 w-[3.5px] -skew-x-[18deg] bg-gradient-to-b from-[#dc2626] via-[#dc2626] to-transparent"
-            />
-            <img
-              src="/images/focus-cutout.jpg"
-              alt="Ford Focus de competició VelociCAT Junior Team"
-              loading="lazy"
-              decoding="async"
-              className="w-full max-w-[440px] object-contain"
-            />
-          </div>
-
-          {/* Centre: FORD FOCUS DE COMPETICIÓ (amb ratlla vermella curta + files rectes) */}
-          <div>
-            <h2 className="font-display text-2xl font-black uppercase italic tracking-tight text-gray-950 sm:text-[1.65rem]">
-              Ford Focus de competició
-            </h2>
-            <div className="mt-1.5 h-[3px] w-14 bg-[#dc2626]" />
-            <p className="mt-3 text-[15px] leading-snug text-gray-800">
-              Un vehicle versàtil, fiable i amb prestacions dissenyat per a diferents especialitats:
-            </p>
-            <ul className="mt-3.5 space-y-1.5">
-              {["Rally sprint", "Promoció de Focus", "Pujades en costa"].map((specialty) => (
-                <li
-                  key={specialty}
-                  className="flex items-center gap-3 rounded-sm bg-gradient-to-r from-gray-100 via-gray-100 to-gray-50/30 px-3.5 py-2 text-[15px] font-bold text-gray-950"
-                >
-                  <img
-                    src="/images/icons/icon-flag.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="h-5 w-6 shrink-0 object-contain"
-                  />
-                  <span>{specialty}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Dreta: Targeta vermella COM PODEM AJUDAR-TE? */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#d91a21] via-[#b81219] to-[#870a10] p-7 text-white shadow-xl">
-            <svg
-              className="pointer-events-none absolute -bottom-1 -right-1 h-28 w-28 opacity-20"
-              viewBox="0 0 80 80"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <rect x="48" y="0" width="16" height="16" />
-              <rect x="64" y="16" width="16" height="16" />
-              <rect x="32" y="16" width="16" height="16" />
-              <rect x="48" y="32" width="16" height="16" />
-              <rect x="16" y="32" width="16" height="16" />
-              <rect x="64" y="48" width="16" height="16" />
-              <rect x="32" y="48" width="16" height="16" />
-              <rect x="0" y="48" width="16" height="16" />
-              <rect x="48" y="64" width="16" height="16" />
-              <rect x="16" y="64" width="16" height="16" />
-            </svg>
-
-            <div className="relative">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/images/icons/icon-envelope.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-7 w-9 shrink-0 object-contain"
-                />
-                <h2 className="font-display text-2xl font-black uppercase italic leading-none sm:text-[1.7rem]">
-                  Com podem ajudar-te?
-                </h2>
-              </div>
-
-              <p className="mt-3.5 text-sm leading-relaxed text-red-50/95 sm:text-[15px]">
-                Necessites més informació sobre els nostres serveis, disponibilitat o condicions? Estem aquí per ajudar-te.
-              </p>
-
-              <Link
-                href="/contacte"
-                className="mt-5 inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-[#fde012] px-6 py-3 font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide text-gray-950 shadow-md transition hover:bg-yellow-300"
-              >
-                <img
-                  src="/images/icons/icon-send.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-4 w-4 shrink-0 object-contain"
-                />
-                <span>Contacta amb nosaltres</span>
-                <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 4. BLOC INFERIOR: FORD FOCUS CONDUINT DE DRETA A ESQUERRA + ESTELA DE CONTINGUT */}
+      <FocusDriveSection />
     </PageShell>
   );
 }
