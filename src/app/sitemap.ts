@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { supabase } from "../utils/supabase";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://velocicat.cat").replace(/\/$/, "");
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.veloci.cat").replace(/\/$/, "");
 
   const routes = [
     "/",

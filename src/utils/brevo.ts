@@ -86,7 +86,7 @@ function buildSourceLabel(source: ConsentSource): string {
 
 function buildWelcomeEmailHtml(lead: BrevoLeadPayload): { subject: string; htmlContent: string } {
   const safeName = escapeHtml(lead.firstName);
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://velocicat.cat").replace(/\/$/, "");
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.veloci.cat").replace(/\/$/, "");
 
   let emailSubject = "Gràcies per contactar amb VelociCAT Junior Team";
   let headline = `Hola ${safeName}, hem rebut el teu missatge!`;
@@ -273,7 +273,7 @@ export async function syncLeadWithBrevo(lead: BrevoLeadPayload): Promise<BrevoSy
   }
 
   // 2. Enviar email automàtic de benvinguda
-  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || "info@velocicat.cat";
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || "info@veloci.cat";
   const senderName = process.env.BREVO_SENDER_NAME?.trim() || "VelociCAT Junior Team";
   const templateId = parseOptionalInt(process.env.BREVO_WELCOME_TEMPLATE_ID);
 

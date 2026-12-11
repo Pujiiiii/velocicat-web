@@ -71,7 +71,7 @@ NEXT_PUBLIC_SUPABASE_URL=https://el-teu-projecte.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=la-teva-clau-anon
 
 # URL pública del lloc (SEO, sitemap i robots.txt)
-NEXT_PUBLIC_SITE_URL=https://velocicat.cat
+NEXT_PUBLIC_SITE_URL=https://www.veloci.cat
 
 # Brevo CRM i correu de benvinguda (opcionals fins a activar el compte de Brevo)
 BREVO_API_KEY=

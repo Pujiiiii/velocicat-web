@@ -290,6 +290,8 @@ export async function POST(req: NextRequest) {
         if (
           (requestHost && targetHost === requestHost) ||
           targetHost === "velocicat-web.vercel.app" ||
+          targetHost === "veloci.cat" ||
+          targetHost === "www.veloci.cat" ||
           targetHost === "velocicat.cat" ||
           targetHost === "www.velocicat.cat"
         ) {

@@ -51,10 +51,10 @@ export default async function Home() {
                 Calendari
               </Link>
               <a
-                href="#escuderia"
+                href="#qui-som"
                 className="rounded-xl border-2 border-white/25 bg-white/5 px-6 py-3.5 text-sm font-black uppercase tracking-wide text-gray-200 transition hover:-translate-y-0.5 hover:border-white hover:text-white active:scale-[0.98]"
               >
-                L&apos;escuderia
+                Qui som?
               </a>
             </div>
           </div>
@@ -94,24 +94,81 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* SECCIÓ L'ESCUDERIA (ESPAI PREPARAT PER AL TEXT DEFINITIU) */}
+      {/* SECCIÓ QUI SOM? */}
       <section
-        id="escuderia"
-        className="scroll-mt-24 overflow-x-clip border-t-4 border-yellow-400 bg-white py-20 sm:py-28"
+        id="qui-som"
+        className="scroll-mt-24 overflow-x-clip border-t-4 border-yellow-400 bg-white py-16 sm:py-24"
       >
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <Reveal variant="up">
             <p className="font-display text-sm font-extrabold uppercase italic tracking-[.22em] text-red-600">
-              VelociCAT Junior Team
+              VelociCAT
             </p>
             <h2 className="mt-1.5 font-display text-4xl font-black uppercase italic text-gray-950 sm:text-5xl">
-              L&apos;escuderia
+              Qui som?
             </h2>
           </Reveal>
           <Reveal variant="line-x" delay={140} className="mt-3 h-1.5 w-20 bg-red-600" />
 
-          {/* AFEGEIX AQUÍ EL TEXT DEFINITIU SOBRE L'ESCUDERIA */}
-          <div className="mt-8 min-h-[140px] space-y-4 text-lg leading-relaxed text-gray-700" />
+          <Reveal variant="up" delay={160} className="mt-8">
+            <h3 className="font-display text-xl font-black uppercase italic tracking-tight text-gray-950 sm:text-2xl">
+              QUÈ ÉS VELOCICAT?
+            </h3>
+
+            <div className="mt-5 space-y-4 text-base leading-relaxed text-gray-700 sm:text-lg">
+              <p>
+                És una Associació de règim general, inscrita al departament de Justícia de la Generalitat de Catalunya, que permet a persones a títol Individual o Jurídiques (entitats, associacions, clubs, escuderies, col·lectius, empreses, fundacions) associar-se per treballar conjuntament per la &quot;velocitat&quot; oberta a totes les disciplines esportives de l&apos;automobilisme a Catalunya.
+              </p>
+
+              <p>
+                Amb una secció esportiva registrada a la Secretaria General de l&apos;Esport i a la{" "}
+                <a
+                  href="https://www.facebook.com/federacio.catalana.automobilisme.fca"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-red-600 underline decoration-red-600/40 underline-offset-4 transition hover:text-red-700 hover:decoration-red-700"
+                >
+                  Federació Catalana d&apos;Automobilisme
+                </a>
+                , que ens permet poder organitzar curses federades i de tipus social, entre els socis individuals i de totes les escuderies o clubs, associats a VELOCIcat.
+              </p>
+
+              <p>
+                També permet unificar criteris organitzatius, treballar per compartir materials organitzatius i la recerca de patrocinadors globals o conjunts per totes les proves del campionat.
+              </p>
+
+              <p>
+                La intenció és ser un espai de trobada de tota la gent que treballa per mantenir viva l&apos;esperit de la velocitat en les competicions esportives de motor a Catalunya.
+              </p>
+            </div>
+          </Reveal>
+
+          <Reveal variant="scale" delay={220} className="mt-8">
+            <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border-l-4 border-red-600 bg-gray-950 p-6 text-white shadow-lg sm:flex-row sm:items-center sm:p-7">
+              <p className="text-sm leading-relaxed text-gray-200 sm:text-base">
+                Ja siguis una persona a títol individual com un club pots formar part de la família{" "}
+                <strong className="font-bold text-yellow-400">VelociCat</strong>, posa&apos;t en contacte amb nosaltres via email{" "}
+                <a
+                  href="mailto:info@veloci.cat"
+                  className="font-bold text-yellow-400 underline decoration-yellow-400/50 underline-offset-4 transition hover:text-yellow-300"
+                >
+                  info@veloci.cat
+                </a>
+              </p>
+              <a
+                href="mailto:info@veloci.cat"
+                className="group inline-flex shrink-0 items-center gap-2 rounded-xl bg-yellow-400 px-5 py-3 text-xs font-black uppercase tracking-wide text-red-700 shadow transition hover:bg-yellow-300 active:scale-[0.98]"
+              >
+                <span>info@veloci.cat</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-block transition-transform duration-200 group-hover:translate-x-1"
+                >
+                  &rarr;
+                </span>
+              </a>
+            </div>
+          </Reveal>
         </div>
       </section>
     </PageShell>

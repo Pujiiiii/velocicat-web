@@ -19,7 +19,7 @@ const montserrat = Montserrat({
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://velocicat.cat"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.veloci.cat"),
   title: {
     default: "VelociCAT Junior Team | Escuderia de ral·li",
     template: "%s | VelociCAT Junior Team",
