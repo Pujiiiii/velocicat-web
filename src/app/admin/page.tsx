@@ -246,7 +246,23 @@ export default function AdminPage() {
     if (qErr) {
       setError("No s’ha pogut carregar les dades: " + qErr.message);
     } else {
-      setCmsRows(data || []);
+      const rows = (data || []) as Row[];
+      if (tabName === "drivers") {
+        rows.sort((a, b) => {
+          const aHas = a.sort_order !== null && a.sort_order !== undefined && Number.isFinite(Number(a.sort_order));
+          const bHas = b.sort_order !== null && b.sort_order !== undefined && Number.isFinite(Number(b.sort_order));
+          if (aHas && bHas) {
+            const diff = Number(a.sort_order) - Number(b.sort_order);
+            if (diff !== 0) return diff;
+          } else if (aHas) {
+            return -1;
+          } else if (bHas) {
+            return 1;
+          }
+          return String(a.name || "").localeCompare(String(b.name || ""), "ca", { sensitivity: "base" });
+        });
+      }
+      setCmsRows(rows);
     }
   }, []);
 
@@ -611,6 +627,7 @@ export default function AdminPage() {
         "name",
         "slug",
         "role",
+        "sort_order",
         "bio",
         "photo_url",
         "car_id",
@@ -665,6 +682,15 @@ export default function AdminPage() {
     }
 
     if (activeTab === "drivers") {
+      if ("sort_order" in clean) {
+        const rawOrder = clean.sort_order;
+        if (rawOrder === "" || rawOrder === null || rawOrder === undefined) {
+          clean.sort_order = null;
+        } else {
+          const parsedOrder = Math.trunc(Number(rawOrder));
+          clean.sort_order = Number.isFinite(parsedOrder) ? parsedOrder : null;
+        }
+      }
       if (Array.isArray(clean.owned_car_ids)) {
         const validIds = Array.from(
           new Set(
@@ -687,17 +713,23 @@ export default function AdminPage() {
       ? await supabase.from(table).update(clean).eq("id", editingItem.id)
       : await supabase.from(table).insert(clean);
 
-    // Fallback segur si encara no s'ha executat supabase/driver-owned-cars.sql
+    // Fallback segur si encara no s'han executat supabase/driver-owned-cars.sql o supabase/driver-sort-order.sql
     if (
       res.error &&
       activeTab === "drivers" &&
-      "owned_car_ids" in clean &&
       (res.error.code === "PGRST204" ||
         res.error.code === "42703" ||
-        res.error.message.toLowerCase().includes("owned_car_ids"))
+        res.error.message.toLowerCase().includes("owned_car_ids") ||
+        res.error.message.toLowerCase().includes("sort_order"))
     ) {
       const fallbackClean = { ...clean };
-      delete fallbackClean.owned_car_ids;
+      const msgLower = res.error.message.toLowerCase();
+      if (msgLower.includes("sort_order")) delete fallbackClean.sort_order;
+      if (msgLower.includes("owned_car_ids")) delete fallbackClean.owned_car_ids;
+      if (!msgLower.includes("sort_order") && !msgLower.includes("owned_car_ids")) {
+        delete fallbackClean.sort_order;
+        delete fallbackClean.owned_car_ids;
+      }
       res = editingItem?.id
         ? await supabase.from(table).update(fallbackClean).eq("id", editingItem.id)
         : await supabase.from(table).insert(fallbackClean);
@@ -3309,6 +3341,15 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <b className="text-base text-gray-900">{row.name}</b>
+            {row.sort_order !== null && row.sort_order !== undefined ? (
+              <span className="rounded bg-gray-950 px-2 py-0.5 text-[10px] font-black uppercase text-yellow-400">
+                Posició #{row.sort_order}
+              </span>
+            ) : (
+              <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-500">
+                Alfabètic
+              </span>
+            )}
           </div>
           <p className="text-xs text-gray-500">
             {row.role}
@@ -3564,6 +3605,7 @@ function CmsEditor({
       ["name", "Nom del pilot / membre", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
       ["role", "Funció (Pilot, Copilot, Responsable Junior Team...)", "input"],
+      ["sort_order", "Posició a /pilots (1 = primer · buit = ordre alfabètic)", "number"],
       ["owned_car_ids", "Vehicles en propietat (el ★ principal surt a la foto de la carta)", "multi-cars"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],
@@ -3597,7 +3639,7 @@ function CmsEditor({
     ],
   };
 
-  const numeric = new Set(["season", "overall_position", "category_position", "position"]);
+  const numeric = new Set(["season", "sort_order", "overall_position", "category_position", "position"]);
   const selectedEvent =
     tab === "results" ? relations.events.find((e) => e.id === Number(form.event_id)) : undefined;
 

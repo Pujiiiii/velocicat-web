@@ -22,6 +22,23 @@ interface DriverRow {
   photo_url?: string | null;
   car_id?: number | null;
   owned_car_ids?: Array<number | string> | null;
+  sort_order?: number | null;
+}
+
+function compareDriversOrder(a: DriverRow, b: DriverRow): number {
+  const aHasOrder = a.sort_order !== null && a.sort_order !== undefined && Number.isFinite(Number(a.sort_order));
+  const bHasOrder = b.sort_order !== null && b.sort_order !== undefined && Number.isFinite(Number(b.sort_order));
+
+  if (aHasOrder && bHasOrder) {
+    const diff = Number(a.sort_order) - Number(b.sort_order);
+    if (diff !== 0) return diff;
+  } else if (aHasOrder) {
+    return -1;
+  } else if (bHasOrder) {
+    return 1;
+  }
+
+  return a.name.localeCompare(b.name, "ca", { sensitivity: "base" });
 }
 
 interface CarRow {
@@ -51,16 +68,36 @@ function getOrderedOwnedCarIds(driver: DriverRow): number[] {
 }
 
 export default async function Page() {
-  const [{ data: driversData }, { data: carsData }] = await Promise.all([
+  const [driversRes, carsRes] = await Promise.all([
     supabase
       .from("drivers")
-      .select("id,name,role,photo_url,car_id,owned_car_ids")
+      .select("id,name,role,photo_url,car_id,owned_car_ids,sort_order")
       .eq("published", true)
-      .order("name"),
+      .order("sort_order", { ascending: true, nullsFirst: false })
+      .order("name", { ascending: true }),
     supabase.from("rally_cars").select("id,model,photos"),
   ]);
 
-  const all = (driversData || []) as DriverRow[];
+  let driversData = driversRes.data as DriverRow[] | null;
+
+  // Fallback segur si encara no s'ha executat supabase/driver-sort-order.sql
+  if (
+    driversRes.error &&
+    (driversRes.error.code === "42703" ||
+      driversRes.error.code === "PGRST204" ||
+      driversRes.error.message.toLowerCase().includes("sort_order"))
+  ) {
+    const fallbackRes = await supabase
+      .from("drivers")
+      .select("id,name,role,photo_url,car_id,owned_car_ids")
+      .eq("published", true)
+      .order("name", { ascending: true });
+    driversData = fallbackRes.data as DriverRow[] | null;
+  }
+
+  const carsData = carsRes.data;
+
+  const all = [...(driversData || [])].sort(compareDriversOrder);
   const racingMembers = all.filter((m) => isRacingMember(m));
   const list = racingMembers.length > 0 ? racingMembers : all;
 
