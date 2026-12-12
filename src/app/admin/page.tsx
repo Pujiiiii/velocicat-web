@@ -87,6 +87,22 @@ const requiredFields: Partial<Record<Tab, string[]>> = {
   live: ["event_id", "message"],
 };
 
+function sortDriverRows(rows: Row[]): Row[] {
+  return [...rows].sort((a, b) => {
+    const aHas = a.sort_order !== null && a.sort_order !== undefined && Number.isFinite(Number(a.sort_order));
+    const bHas = b.sort_order !== null && b.sort_order !== undefined && Number.isFinite(Number(b.sort_order));
+    if (aHas && bHas) {
+      const diff = Number(a.sort_order) - Number(b.sort_order);
+      if (diff !== 0) return diff;
+    } else if (aHas) {
+      return -1;
+    } else if (bHas) {
+      return 1;
+    }
+    return String(a.name || "").localeCompare(String(b.name || ""), "ca", { sensitivity: "base" });
+  });
+}
+
 export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -109,6 +125,15 @@ export default function AdminPage() {
   const [cmsRows, setCmsRows] = useState<Row[]>([]);
   const [editingItem, setEditingItem] = useState<Row | null>(null);
   const [relations, setRelations] = useState<Relations>({ events: [], drivers: [], cars: [] });
+  const [driverOrderStatus, setDriverOrderStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [draggedDriverId, setDraggedDriverId] = useState<number | null>(null);
+  const [dragOverDriverId, setDragOverDriverId] = useState<number | null>(null);
+  const activeTabRef = useRef<Tab>(activeTab);
+  const driverSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const driverSavedBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const driverSaveSeqRef = useRef(0);
+  const driverRollbackRowsRef = useRef<Row[] | null>(null);
+  const pendingDriversSaveRef = useRef<Row[] | null>(null);
   const [carFilterResults, setCarFilterResults] = useState<number | "all">("all");
   const [driverFilterResults, setDriverFilterResults] = useState<number | "all">("all");
   const [contactSubjectFilter, setContactSubjectFilter] = useState<string>("all");
@@ -247,23 +272,182 @@ export default function AdminPage() {
       setError("No s’ha pogut carregar les dades: " + qErr.message);
     } else {
       const rows = (data || []) as Row[];
-      if (tabName === "drivers") {
-        rows.sort((a, b) => {
-          const aHas = a.sort_order !== null && a.sort_order !== undefined && Number.isFinite(Number(a.sort_order));
-          const bHas = b.sort_order !== null && b.sort_order !== undefined && Number.isFinite(Number(b.sort_order));
-          if (aHas && bHas) {
-            const diff = Number(a.sort_order) - Number(b.sort_order);
-            if (diff !== 0) return diff;
-          } else if (aHas) {
-            return -1;
-          } else if (bHas) {
-            return 1;
-          }
-          return String(a.name || "").localeCompare(String(b.name || ""), "ca", { sensitivity: "base" });
-        });
-      }
-      setCmsRows(rows);
+      setCmsRows(tabName === "drivers" ? sortDriverRows(rows) : rows);
     }
+  }, []);
+
+  const persistDriversOrder = useCallback(async (orderedRows: Row[], resetToAlphabetical = false) => {
+    const seq = ++driverSaveSeqRef.current;
+    const rollbackSnapshot = driverRollbackRowsRef.current;
+    pendingDriversSaveRef.current = null;
+
+    if (driverSavedBadgeTimerRef.current) {
+      clearTimeout(driverSavedBadgeTimerRef.current);
+      driverSavedBadgeTimerRef.current = null;
+    }
+
+    setDriverOrderStatus("saving");
+    setError("");
+
+    const prevById = new Map<number, number | null>();
+    if (rollbackSnapshot) {
+      for (const row of rollbackSnapshot) {
+        const parsed =
+          row.sort_order !== null && row.sort_order !== undefined && Number.isFinite(Number(row.sort_order))
+            ? Number(row.sort_order)
+            : null;
+        prevById.set(Number(row.id), parsed);
+      }
+    }
+
+    const updates = orderedRows
+      .map((row, idx) => ({
+        id: Number(row.id),
+        targetOrder: resetToAlphabetical ? null : idx + 1,
+      }))
+      .filter(({ id, targetOrder }) => !prevById.has(id) || prevById.get(id) !== targetOrder);
+
+    try {
+      if (updates.length > 0) {
+        const results = await Promise.all(
+          updates.map(({ id, targetOrder }) =>
+            supabase.from("drivers").update({ sort_order: targetOrder }).eq("id", id)
+          )
+        );
+        const failed = results.find((r) => r.error);
+        if (failed?.error) throw failed.error;
+      }
+
+      if (seq !== driverSaveSeqRef.current) return;
+      driverRollbackRowsRef.current = null;
+      setDriverOrderStatus("saved");
+      driverSavedBadgeTimerRef.current = setTimeout(() => {
+        setDriverOrderStatus((curr) => (curr === "saved" ? "idle" : curr));
+      }, 2600);
+    } catch (err: any) {
+      if (seq !== driverSaveSeqRef.current) return;
+      if (rollbackSnapshot && activeTabRef.current === "drivers") {
+        setCmsRows(rollbackSnapshot);
+      }
+      driverRollbackRowsRef.current = null;
+      setDriverOrderStatus("error");
+      const msg = String(err?.message || "Error desconegut");
+      if (err?.code === "42703" || err?.code === "PGRST204" || msg.toLowerCase().includes("sort_order")) {
+        setError(
+          "Cal executar el fitxer supabase/driver-sort-order.sql a Supabase abans de poder desar l'ordre dels pilots."
+        );
+      } else {
+        setError("No s'ha pogut desar l'ordre dels pilots: " + msg);
+      }
+    }
+  }, []);
+
+  const applyDriversReorder = useCallback(
+    (nextOrdered: Row[], immediate = false) => {
+      if (driverSaveTimerRef.current) {
+        clearTimeout(driverSaveTimerRef.current);
+        driverSaveTimerRef.current = null;
+      }
+      if (!driverRollbackRowsRef.current) {
+        driverRollbackRowsRef.current = cmsRows;
+      }
+
+      const normalized = nextOrdered.map((row, idx) => ({
+        ...row,
+        sort_order: idx + 1,
+      }));
+
+      setCmsRows(normalized);
+
+      if (immediate) {
+        void persistDriversOrder(normalized, false);
+      } else {
+        pendingDriversSaveRef.current = normalized;
+        setDriverOrderStatus("saving");
+        driverSaveTimerRef.current = setTimeout(() => {
+          driverSaveTimerRef.current = null;
+          void persistDriversOrder(normalized, false);
+        }, 420);
+      }
+    },
+    [cmsRows, persistDriversOrder]
+  );
+
+  const moveDriverByOffset = useCallback(
+    (driverId: number, delta: -1 | 1) => {
+      const idx = cmsRows.findIndex((r) => Number(r.id) === driverId);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= cmsRows.length) return;
+      const next = [...cmsRows];
+      const [moved] = next.splice(idx, 1);
+      next.splice(targetIdx, 0, moved);
+      applyDriversReorder(next, false);
+    },
+    [cmsRows, applyDriversReorder]
+  );
+
+  const handleDriverDrop = useCallback(
+    (targetDriverId: number) => {
+      if (draggedDriverId === null || draggedDriverId === targetDriverId) {
+        setDraggedDriverId(null);
+        setDragOverDriverId(null);
+        return;
+      }
+      const fromIdx = cmsRows.findIndex((r) => Number(r.id) === draggedDriverId);
+      const toIdx = cmsRows.findIndex((r) => Number(r.id) === targetDriverId);
+      setDraggedDriverId(null);
+      setDragOverDriverId(null);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+      const next = [...cmsRows];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      applyDriversReorder(next, true);
+    },
+    [cmsRows, draggedDriverId, applyDriversReorder]
+  );
+
+  const resetDriversOrderAlphabetical = useCallback(() => {
+    if (driverSaveTimerRef.current) {
+      clearTimeout(driverSaveTimerRef.current);
+      driverSaveTimerRef.current = null;
+    }
+    if (!driverRollbackRowsRef.current) {
+      driverRollbackRowsRef.current = cmsRows;
+    }
+
+    const cleared = sortDriverRows(
+      cmsRows.map((row) => ({
+        ...row,
+        sort_order: null,
+      }))
+    );
+
+    setCmsRows(cleared);
+    void persistDriversOrder(cleared, true);
+  }, [cmsRows, persistDriversOrder]);
+
+  useEffect(() => {
+    const prevTab = activeTabRef.current;
+    activeTabRef.current = activeTab;
+    if (prevTab === "drivers" && activeTab !== "drivers") {
+      if (driverSaveTimerRef.current) {
+        clearTimeout(driverSaveTimerRef.current);
+        driverSaveTimerRef.current = null;
+      }
+      if (pendingDriversSaveRef.current) {
+        void persistDriversOrder(pendingDriversSaveRef.current, false);
+      }
+      setDraggedDriverId(null);
+      setDragOverDriverId(null);
+    }
+  }, [activeTab, persistDriversOrder]);
+
+  useEffect(() => {
+    return () => {
+      if (driverSaveTimerRef.current) clearTimeout(driverSaveTimerRef.current);
+      if (driverSavedBadgeTimerRef.current) clearTimeout(driverSavedBadgeTimerRef.current);
+    };
   }, []);
 
   // Auth initialization
@@ -561,6 +745,17 @@ export default function AdminPage() {
     if (!table) return;
     if (!confirm("Vols eliminar aquest element? Aquesta acció no es pot desfer.")) return;
 
+    if (activeTab === "drivers" && pendingDriversSaveRef.current) {
+      if (driverSaveTimerRef.current) {
+        clearTimeout(driverSaveTimerRef.current);
+        driverSaveTimerRef.current = null;
+      }
+      await persistDriversOrder(
+        pendingDriversSaveRef.current.filter((r) => Number(r.id) !== id),
+        false
+      );
+    }
+
     const { error: err } = await supabase.from(table).delete().eq("id", id);
     if (err) {
       setError("No s’ha pogut eliminar l’element: " + err.message);
@@ -627,7 +822,6 @@ export default function AdminPage() {
         "name",
         "slug",
         "role",
-        "sort_order",
         "bio",
         "photo_url",
         "car_id",
@@ -682,15 +876,6 @@ export default function AdminPage() {
     }
 
     if (activeTab === "drivers") {
-      if ("sort_order" in clean) {
-        const rawOrder = clean.sort_order;
-        if (rawOrder === "" || rawOrder === null || rawOrder === undefined) {
-          clean.sort_order = null;
-        } else {
-          const parsedOrder = Math.trunc(Number(rawOrder));
-          clean.sort_order = Number.isFinite(parsedOrder) ? parsedOrder : null;
-        }
-      }
       if (Array.isArray(clean.owned_car_ids)) {
         const validIds = Array.from(
           new Set(
@@ -713,23 +898,16 @@ export default function AdminPage() {
       ? await supabase.from(table).update(clean).eq("id", editingItem.id)
       : await supabase.from(table).insert(clean);
 
-    // Fallback segur si encara no s'han executat supabase/driver-owned-cars.sql o supabase/driver-sort-order.sql
+    // Fallback segur si encara no s'ha executat supabase/driver-owned-cars.sql
     if (
       res.error &&
       activeTab === "drivers" &&
       (res.error.code === "PGRST204" ||
         res.error.code === "42703" ||
-        res.error.message.toLowerCase().includes("owned_car_ids") ||
-        res.error.message.toLowerCase().includes("sort_order"))
+        res.error.message.toLowerCase().includes("owned_car_ids"))
     ) {
       const fallbackClean = { ...clean };
-      const msgLower = res.error.message.toLowerCase();
-      if (msgLower.includes("sort_order")) delete fallbackClean.sort_order;
-      if (msgLower.includes("owned_car_ids")) delete fallbackClean.owned_car_ids;
-      if (!msgLower.includes("sort_order") && !msgLower.includes("owned_car_ids")) {
-        delete fallbackClean.sort_order;
-        delete fallbackClean.owned_car_ids;
-      }
+      delete fallbackClean.owned_car_ids;
       res = editingItem?.id
         ? await supabase.from(table).update(fallbackClean).eq("id", editingItem.id)
         : await supabase.from(table).insert(fallbackClean);
@@ -738,6 +916,14 @@ export default function AdminPage() {
     if (res.error) {
       setError("Error guardant: " + res.error.message);
       return;
+    }
+
+    if (activeTab === "drivers" && pendingDriversSaveRef.current) {
+      if (driverSaveTimerRef.current) {
+        clearTimeout(driverSaveTimerRef.current);
+        driverSaveTimerRef.current = null;
+      }
+      await persistDriversOrder(pendingDriversSaveRef.current, false);
     }
 
     setSuccessMsg(editingItem ? "Canvis desats correctament" : "Element creat amb èxit");
@@ -1676,7 +1862,7 @@ export default function AdminPage() {
               </div>
             )}
 
-            <div className={`grid items-start gap-8 ${activeTab === "contacts" ? "grid-cols-1" : "lg:grid-cols-[1fr_1.3fr]"}`}>
+            <div className={`grid items-start gap-8 ${editingItem && activeTab !== "contacts" ? "lg:grid-cols-[1fr_1.3fr]" : "grid-cols-1"}`}>
               {/* FORMULARI EDITOR (si s'està editant o creant) */}
               {editingItem && activeTab !== "contacts" && (
                 <CmsEditor
@@ -1691,88 +1877,257 @@ export default function AdminPage() {
 
               {/* LLISTA D'ITEMS */}
               <div className="rounded-2xl bg-white p-6 shadow-sm border space-y-4">
-                <div className="flex items-center justify-between border-b pb-3">
-                  <h2 className="text-lg font-black uppercase text-gray-900">
-                    Llistat de {tabMeta[activeTab].label} ({filteredResults.length})
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-lg font-black uppercase text-gray-900">
+                      Llistat de {tabMeta[activeTab].label} ({filteredResults.length})
+                    </h2>
+                    {activeTab === "drivers" && driverOrderStatus === "saving" && (
+                      <span className="rounded-full bg-yellow-100 px-2.5 py-0.5 text-[11px] font-black uppercase text-yellow-900">
+                        ⏳ Desant ordre…
+                      </span>
+                    )}
+                    {activeTab === "drivers" && driverOrderStatus === "saved" && (
+                      <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-black uppercase text-green-800">
+                        ✓ Ordre desat
+                      </span>
+                    )}
+                  </div>
+
+                  {activeTab === "drivers" && filteredResults.length > 1 && (
+                    <div className="flex items-center gap-2">
+                      {cmsRows.some(
+                        (row) =>
+                          row.sort_order !== null &&
+                          row.sort_order !== undefined &&
+                          Number.isFinite(Number(row.sort_order))
+                      ) ? (
+                        <button
+                          type="button"
+                          onClick={resetDriversOrderAlphabetical}
+                          disabled={driverOrderStatus === "saving"}
+                          className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-1.5 text-[11px] font-black uppercase text-gray-800 transition hover:border-gray-950 hover:bg-gray-100 disabled:opacity-50"
+                        >
+                          ↺ Restablir ordre A–Z
+                        </button>
+                      ) : (
+                        <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-[11px] font-bold uppercase text-gray-500">
+                          Ordre alfabètic (A–Z)
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
+
+                {activeTab === "drivers" && filteredResults.length > 1 && (
+                  <p className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-xs font-medium text-gray-600">
+                    Arrossega qualsevol targeta o fes servir les fletxes <b>↑ / ↓</b> per triar l&apos;ordre en què es mostraran a <code>/pilots</code>. Els canvis es desen automàticament.
+                  </p>
+                )}
 
                 {filteredResults.length === 0 ? (
                   <div className="rounded-xl border-2 border-dashed p-8 text-center font-bold text-gray-500">
                     No hi ha cap element registrat en aquest apartat.
                   </div>
                 ) : (
-                  filteredResults.map((r) => (
-                    <div
-                      key={r.id}
-                      className="rounded-xl border border-gray-200 p-4 shadow-sm hover:border-gray-300 transition"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                          <CmsSummary tab={activeTab} row={r} relations={relations} />
+                  filteredResults.map((r, index) => {
+                    const isDriverTab = activeTab === "drivers";
+                    const rowId = Number(r.id);
+                    const isDragging = isDriverTab && draggedDriverId === rowId;
+                    const isDragOver = isDriverTab && dragOverDriverId === rowId && draggedDriverId !== rowId;
+                    const draggedIndex =
+                      isDragOver && draggedDriverId !== null
+                        ? filteredResults.findIndex((item) => Number(item.id) === draggedDriverId)
+                        : -1;
+                    const dropIndicatorClass = isDragOver
+                      ? draggedIndex > index
+                        ? "border-t-4 border-t-red-600 bg-yellow-50/40"
+                        : "border-b-4 border-b-red-600 bg-yellow-50/40"
+                      : "border-gray-200 hover:border-gray-300";
+                    const hasManualOrder =
+                      r.sort_order !== null &&
+                      r.sort_order !== undefined &&
+                      Number.isFinite(Number(r.sort_order));
+
+                    return (
+                      <div
+                        key={r.id}
+                        draggable={isDriverTab}
+                        onDragStart={
+                          isDriverTab
+                            ? (e) => {
+                                if ((e.target as HTMLElement)?.closest("button, a, input")) {
+                                  e.preventDefault();
+                                  return;
+                                }
+                                e.dataTransfer.effectAllowed = "move";
+                                e.dataTransfer.setData("text/plain", String(rowId));
+                                setDraggedDriverId(rowId);
+                              }
+                            : undefined
+                        }
+                        onDragOver={
+                          isDriverTab
+                            ? (e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                                if (dragOverDriverId !== rowId) setDragOverDriverId(rowId);
+                              }
+                            : undefined
+                        }
+                        onDrop={
+                          isDriverTab
+                            ? (e) => {
+                                e.preventDefault();
+                                handleDriverDrop(rowId);
+                              }
+                            : undefined
+                        }
+                        onDragEnd={
+                          isDriverTab
+                            ? () => {
+                                setDraggedDriverId(null);
+                                setDragOverDriverId(null);
+                              }
+                            : undefined
+                        }
+                        className={`rounded-xl border p-4 shadow-sm transition ${
+                          isDragging
+                            ? "opacity-50 border-dashed border-yellow-400 bg-yellow-50/40"
+                            : dropIndicatorClass
+                        } ${isDriverTab ? "cursor-grab active:cursor-grabbing" : ""}`}
+                      >
+                        <div className="flex items-start justify-between gap-3 sm:gap-4">
+                          {isDriverTab && (
+                            <div className="flex shrink-0 items-center gap-2 self-center border-r border-gray-200 pr-3">
+                              <div
+                                title="Arrossega per reordenar"
+                                className="flex flex-col items-center justify-center gap-1 text-gray-400 select-none"
+                              >
+                                <svg
+                                  width="14"
+                                  height="18"
+                                  viewBox="0 0 14 18"
+                                  fill="currentColor"
+                                  aria-hidden="true"
+                                >
+                                  <circle cx="4" cy="3" r="1.5" />
+                                  <circle cx="10" cy="3" r="1.5" />
+                                  <circle cx="4" cy="9" r="1.5" />
+                                  <circle cx="10" cy="9" r="1.5" />
+                                  <circle cx="4" cy="15" r="1.5" />
+                                  <circle cx="10" cy="15" r="1.5" />
+                                </svg>
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                                    hasManualOrder
+                                      ? "bg-gray-950 text-yellow-400"
+                                      : "bg-gray-100 text-gray-600"
+                                  }`}
+                                >
+                                  #{index + 1}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-col gap-1">
+                                <button
+                                  type="button"
+                                  disabled={index === 0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    moveDriverByOffset(rowId, -1);
+                                  }}
+                                  aria-label={`Pujar ${r.name || "pilot"} una posició`}
+                                  title="Pujar una posició"
+                                  className="flex h-6 w-7 items-center justify-center rounded-md border border-gray-200 bg-gray-50 text-xs font-black text-gray-700 transition hover:border-gray-950 hover:bg-gray-950 hover:text-yellow-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-gray-200 disabled:hover:bg-gray-50 disabled:hover:text-gray-700"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={index === filteredResults.length - 1}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    moveDriverByOffset(rowId, 1);
+                                  }}
+                                  aria-label={`Baixar ${r.name || "pilot"} una posició`}
+                                  title="Baixar una posició"
+                                  className="flex h-6 w-7 items-center justify-center rounded-md border border-gray-200 bg-gray-50 text-xs font-black text-gray-700 transition hover:border-gray-950 hover:bg-gray-950 hover:text-yellow-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-gray-200 disabled:hover:bg-gray-50 disabled:hover:text-gray-700"
+                                >
+                                  ↓
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <CmsSummary tab={activeTab} row={r} relations={relations} />
+                          </div>
+
+                          {activeTab !== "contacts" && (
+                            <div className="flex gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setError("");
+                                  setSuccessMsg("");
+                                  setEditingItem(r);
+                                }}
+                                className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-black uppercase text-gray-800 hover:bg-gray-200 transition"
+                              >
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => eliminarCmsItem(r.id)}
+                                className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-black uppercase text-red-700 hover:bg-red-200 transition"
+                              >
+                                Eliminar
+                              </button>
+                            </div>
+                          )}
                         </div>
 
-                        {activeTab !== "contacts" && (
-                          <div className="flex gap-2 shrink-0">
+                        {activeTab === "contacts" && (
+                          <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
                             <button
-                              onClick={() => {
-                                setError("");
-                                setSuccessMsg("");
-                                setEditingItem(r);
+                              onClick={async () => {
+                                const nouEstat = r.status === "new" ? "read" : "new";
+                                const { error: err } = await supabase
+                                  .from("contact_messages")
+                                  .update({ status: nouEstat })
+                                  .eq("id", r.id);
+                                if (err) {
+                                  setError("No s'ha pogut canviar l'estat: " + err.message);
+                                  return;
+                                }
+                                setSuccessMsg("Estat actualitzat");
+                                carregarCmsRows("contacts");
+                                carregarComptadors();
                               }}
-                              className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-black uppercase text-gray-800 hover:bg-gray-200 transition"
+                              className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-black uppercase text-white hover:bg-gray-800 transition"
                             >
-                              Editar
+                              {r.status === "new" ? "Marcar com a llegit" : "Marcar com a nou"}
                             </button>
+                            {r.email && (
+                              <a
+                                href={`mailto:${r.email}?subject=${encodeURIComponent(`Re: ${r.subject || "VelociCAT Junior Team"}`)}`}
+                                className="rounded-lg bg-yellow-400 px-3 py-1.5 text-xs font-black uppercase text-gray-950 hover:bg-yellow-300 transition"
+                              >
+                                Respondre per email
+                              </a>
+                            )}
                             <button
                               onClick={() => eliminarCmsItem(r.id)}
                               className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-black uppercase text-red-700 hover:bg-red-200 transition"
                             >
-                              Eliminar
+                              Eliminar missatge
                             </button>
                           </div>
                         )}
                       </div>
-
-                      {activeTab === "contacts" && (
-                        <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
-                          <button
-                            onClick={async () => {
-                              const nouEstat = r.status === "new" ? "read" : "new";
-                              const { error: err } = await supabase
-                                .from("contact_messages")
-                                .update({ status: nouEstat })
-                                .eq("id", r.id);
-                              if (err) {
-                                setError("No s'ha pogut canviar l'estat: " + err.message);
-                                return;
-                              }
-                              setSuccessMsg("Estat actualitzat");
-                              carregarCmsRows("contacts");
-                              carregarComptadors();
-                            }}
-                            className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-black uppercase text-white hover:bg-gray-800 transition"
-                          >
-                            {r.status === "new" ? "Marcar com a llegit" : "Marcar com a nou"}
-                          </button>
-                          {r.email && (
-                            <a
-                              href={`mailto:${r.email}?subject=${encodeURIComponent(`Re: ${r.subject || "VelociCAT Junior Team"}`)}`}
-                              className="rounded-lg bg-yellow-400 px-3 py-1.5 text-xs font-black uppercase text-gray-950 hover:bg-yellow-300 transition"
-                            >
-                              Respondre per email
-                            </a>
-                          )}
-                          <button
-                            onClick={() => eliminarCmsItem(r.id)}
-                            className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-black uppercase text-red-700 hover:bg-red-200 transition"
-                          >
-                            Eliminar missatge
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -3339,18 +3694,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           </div>
         )}
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <b className="text-base text-gray-900">{row.name}</b>
-            {row.sort_order !== null && row.sort_order !== undefined ? (
-              <span className="rounded bg-gray-950 px-2 py-0.5 text-[10px] font-black uppercase text-yellow-400">
-                Posició #{row.sort_order}
-              </span>
-            ) : (
-              <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-500">
-                Alfabètic
-              </span>
-            )}
-          </div>
+          <b className="text-base text-gray-900">{row.name}</b>
           <p className="text-xs text-gray-500">
             {row.role}
             {ownedLabels.length
@@ -3605,7 +3949,6 @@ function CmsEditor({
       ["name", "Nom del pilot / membre", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
       ["role", "Funció (Pilot, Copilot, Responsable Junior Team...)", "input"],
-      ["sort_order", "Posició a /pilots (1 = primer · buit = ordre alfabètic)", "number"],
       ["owned_car_ids", "Vehicles en propietat (el ★ principal surt a la foto de la carta)", "multi-cars"],
       ["championship", "Campionat en què competeix", "input"],
       ["season", "Temporada", "number"],
@@ -3639,7 +3982,7 @@ function CmsEditor({
     ],
   };
 
-  const numeric = new Set(["season", "sort_order", "overall_position", "category_position", "position"]);
+  const numeric = new Set(["season", "overall_position", "category_position", "position"]);
   const selectedEvent =
     tab === "results" ? relations.events.find((e) => e.id === Number(form.event_id)) : undefined;
 
