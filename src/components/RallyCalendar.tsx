@@ -229,9 +229,6 @@ export default function RallyCalendar({
   const [bookingLastName, setBookingLastName] = useState("");
   const [bookingEmail, setBookingEmail] = useState("");
   const [bookingPhone, setBookingPhone] = useState("");
-  const [bookingPostalCode, setBookingPostalCode] = useState("");
-  const [bookingCity, setBookingCity] = useState("");
-  const [bookingProvince, setBookingProvince] = useState("");
   const [bookingPrivacyAccepted, setBookingPrivacyAccepted] = useState(false);
   const [bookingMarketingOptIn, setBookingMarketingOptIn] = useState(false);
   const [bookingErrorMsg, setBookingErrorMsg] = useState("");
@@ -440,9 +437,6 @@ export default function RallyCalendar({
     setBookingLastName("");
     setBookingEmail("");
     setBookingPhone("");
-    setBookingPostalCode("");
-    setBookingCity("");
-    setBookingProvince("");
     setBookingPrivacyAccepted(false);
     setBookingMarketingOptIn(false);
   };
@@ -462,9 +456,6 @@ export default function RallyCalendar({
           lastName: bookingLastName.trim(),
           email: bookingEmail.trim(),
           phone: bookingPhone.trim(),
-          postalCode: bookingPostalCode.trim(),
-          city: bookingCity.trim(),
-          province: bookingProvince.trim(),
           eventId: bookingEvent.id,
           carId: bookingCar.id,
           eventName: bookingEvent.name.trim(),
@@ -1289,63 +1280,6 @@ export default function RallyCalendar({
                       onChange={(e) => setBookingPhone(e.target.value)}
                       placeholder="612 345 678"
                       className="w-full rounded-lg border-2 border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-red-600"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="cal-booking-postalCode"
-                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
-                    >
-                      Codi postal
-                    </label>
-                    <input
-                      id="cal-booking-postalCode"
-                      type="text"
-                      maxLength={20}
-                      autoComplete="postal-code"
-                      value={bookingPostalCode}
-                      onChange={(e) => setBookingPostalCode(e.target.value)}
-                      placeholder="08500"
-                      className="w-full rounded-lg border-2 border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-600"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cal-booking-city"
-                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
-                    >
-                      Població
-                    </label>
-                    <input
-                      id="cal-booking-city"
-                      type="text"
-                      maxLength={100}
-                      autoComplete="address-level2"
-                      value={bookingCity}
-                      onChange={(e) => setBookingCity(e.target.value)}
-                      placeholder="Vic"
-                      className="w-full rounded-lg border-2 border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-600"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cal-booking-province"
-                      className="mb-1 block text-xs font-bold uppercase text-gray-700"
-                    >
-                      Província
-                    </label>
-                    <input
-                      id="cal-booking-province"
-                      type="text"
-                      maxLength={100}
-                      autoComplete="address-level1"
-                      value={bookingProvince}
-                      onChange={(e) => setBookingProvince(e.target.value)}
-                      placeholder="Barcelona"
-                      className="w-full rounded-lg border-2 border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-600"
                     />
                   </div>
                 </div>

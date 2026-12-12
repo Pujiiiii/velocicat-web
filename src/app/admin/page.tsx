@@ -1644,7 +1644,7 @@ export default function AdminPage() {
               </div>
             )}
 
-            <div className={`grid gap-8 ${activeTab === "contacts" ? "grid-cols-1" : "lg:grid-cols-[1fr_1.3fr]"}`}>
+            <div className={`grid items-start gap-8 ${activeTab === "contacts" ? "grid-cols-1" : "lg:grid-cols-[1fr_1.3fr]"}`}>
               {/* FORMULARI EDITOR (si s'està editant o creant) */}
               {editingItem && activeTab !== "contacts" && (
                 <CmsEditor
@@ -3652,7 +3652,7 @@ function CmsEditor({
         </button>
       </div>
 
-      <div className="mt-4 space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+      <div className="mt-4 space-y-4">
         {currentTabFields.map(([name, label, type]) => {
           if (tab === "results" && name === "copilot_id" && selectedEvent?.eventType === "pujada_costa") {
             return null;
