@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PageShell from "../../components/PageShell";
 import Reveal from "../../components/Reveal";
+import LaurelBadge from "../../components/LaurelBadge";
 import { supabase } from "../../utils/supabase";
 import { isRacingMember } from "../../utils/teamRoles";
 
@@ -47,6 +48,24 @@ interface CarRow {
   photos?: string[] | null;
 }
 
+interface RawPodiumRow {
+  id: number;
+  driver_id?: number | null;
+  copilot_id?: number | null;
+  category_position?: number | null;
+  status?: string | null;
+  season?: number | null;
+  rally_events?: { name?: string | null; start_date?: string | null } | Array<{ name?: string | null; start_date?: string | null }> | null;
+}
+
+interface DriverPodium {
+  id: number;
+  position: 1 | 2 | 3;
+  eventName: string;
+  startDate: string;
+  season: number;
+}
+
 function getOrderedOwnedCarIds(driver: DriverRow): number[] {
   const ordered: number[] = [];
   const seen = new Set<number>();
@@ -68,7 +87,7 @@ function getOrderedOwnedCarIds(driver: DriverRow): number[] {
 }
 
 export default async function Page() {
-  const [driversRes, carsRes] = await Promise.all([
+  const [driversRes, carsRes, podiumsRes] = await Promise.all([
     supabase
       .from("drivers")
       .select("id,name,role,photo_url,car_id,owned_car_ids,sort_order")
@@ -76,6 +95,11 @@ export default async function Page() {
       .order("sort_order", { ascending: true, nullsFirst: false })
       .order("name", { ascending: true }),
     supabase.from("rally_cars").select("id,model,photos"),
+    supabase
+      .from("rally_results")
+      .select("id,driver_id,copilot_id,category_position,status,season,rally_events(name,start_date)")
+      .eq("published", true)
+      .in("category_position", [1, 2, 3]),
   ]);
 
   let driversData = driversRes.data as DriverRow[] | null;
@@ -104,6 +128,51 @@ export default async function Page() {
   const carsById = new Map<number, CarRow>();
   for (const car of (carsData || []) as CarRow[]) {
     carsById.set(Number(car.id), car);
+  }
+
+  // Agrupem els podis (només 1r, 2n i 3r finalitzats) per pilot i copilot, ordenats 1r -> 2n -> 3r
+  const podiumsByMemberId = new Map<number, DriverPodium[]>();
+  for (const row of (podiumsRes.data || []) as unknown as RawPodiumRow[]) {
+    if (row.status && row.status !== "finished") continue;
+    const pos = Number(row.category_position);
+    if (pos !== 1 && pos !== 2 && pos !== 3) continue;
+
+    const evObj = Array.isArray(row.rally_events) ? row.rally_events[0] : row.rally_events;
+    const eventName = evObj?.name?.trim();
+    if (!eventName) continue;
+
+    const podium: DriverPodium = {
+      id: Number(row.id),
+      position: pos,
+      eventName,
+      startDate: evObj?.start_date || "",
+      season: Number(row.season || 0),
+    };
+
+    const memberIds = Array.from(
+      new Set(
+        [row.driver_id, row.copilot_id]
+          .map((v) => Number(v))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      )
+    );
+
+    for (const memberId of memberIds) {
+      const current = podiumsByMemberId.get(memberId) || [];
+      if (!current.some((p) => p.id === podium.id)) {
+        current.push(podium);
+        podiumsByMemberId.set(memberId, current);
+      }
+    }
+  }
+
+  for (const [, podiums] of podiumsByMemberId) {
+    podiums.sort((a, b) => {
+      if (a.position !== b.position) return a.position - b.position;
+      if (b.startDate !== a.startDate) return b.startDate.localeCompare(a.startDate);
+      if (b.season !== a.season) return b.season - a.season;
+      return a.eventName.localeCompare(b.eventName, "ca", { sensitivity: "base" });
+    });
   }
 
   return (
@@ -145,6 +214,7 @@ export default async function Page() {
                 .filter((c): c is CarRow => Boolean(c));
               const primaryCar = ownedCars[0] || null;
               const primaryCarPhoto = primaryCar?.photos?.[0] || null;
+              const driverPodiums = podiumsByMemberId.get(Number(p.id)) || [];
               const isCarOnLeft = idx % 2 === 0;
               const initials = p.name
                 .split(/\s+/)
@@ -251,6 +321,32 @@ export default async function Page() {
                             </p>
                           )}
                         </div>
+
+                        {/* 4. Resultats destacats (només 1r, 2n i 3r ordenats per posició) */}
+                        {driverPodiums.length > 0 && (
+                          <div className="mt-5 border-t border-white/10 pt-4">
+                            <p className="text-[11px] font-extrabold uppercase tracking-[.2em] text-yellow-400">
+                              Resultats destacats
+                            </p>
+                            <ul
+                              className={`mt-2.5 gap-2 ${
+                                driverPodiums.length >= 4
+                                  ? "grid grid-cols-1 sm:grid-cols-2"
+                                  : "space-y-2"
+                              }`}
+                            >
+                              {driverPodiums.map((pod) => (
+                                <li
+                                  key={pod.id}
+                                  className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-sm font-bold text-gray-100"
+                                >
+                                  <LaurelBadge position={pod.position} size="xs" />
+                                  <span className="leading-snug">{pod.eventName}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>

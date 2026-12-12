@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../utils/supabase";
+import LaurelBadge from "./LaurelBadge";
 
 export interface EventLiveUpdate {
   id: number;
@@ -123,50 +124,75 @@ export default function EventLivePanel({
               Historial dels trams registrats durant el seguiment en directe d&apos;aquesta prova:
             </p>
           )}
-          {itemsToShow.map((u) => (
-            <div
-              key={u.id}
-              className={`rounded-xl p-4 shadow-xs transition ${
-                isActiveLive
-                  ? "bg-gray-950 text-white hover:bg-gray-900"
-                  : "border border-gray-200 bg-gray-50 text-gray-900"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 font-black">
-                <span className={isActiveLive ? "text-yellow-400" : "text-gray-900"}>
-                  {u.stage || "Tram"} · {u.drivers?.name || "VelociCAT"}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {u.position != null && (
-                    <span className="rounded bg-red-600 px-2 py-0.5 text-xs text-white">
-                      P{u.position}
-                    </span>
-                  )}
-                  {u.category_position != null && (
-                    <span className="rounded bg-yellow-400 px-2 py-0.5 text-xs text-gray-950">
-                      P{u.category_position} Cat.
-                    </span>
-                  )}
+          {itemsToShow.map((u) => {
+            const isFinal = /classificaci[oó]\s*(?:final|provisional)|^final\b/i.test(String(u.stage || ""));
+            const displayPos = u.category_position ?? u.position;
+            const hasMedal = displayPos === 1 || displayPos === 2 || displayPos === 3;
+
+            return (
+              <div
+                key={u.id}
+                className={`rounded-xl p-4 shadow-xs transition ${
+                  isFinal
+                    ? isActiveLive
+                      ? "bg-gradient-to-r from-red-700 to-gray-950 text-white border border-yellow-400/70"
+                      : "border-2 border-yellow-400 bg-yellow-50/50 text-gray-900"
+                    : isActiveLive
+                      ? "bg-gray-950 text-white hover:bg-gray-900"
+                      : "border border-gray-200 bg-gray-50 text-gray-900"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-black">
+                  <span className={isActiveLive ? "text-yellow-400" : "text-gray-900"}>
+                    {isFinal ? `🏁 ${u.stage}` : u.stage || "Tram"} · {u.drivers?.name || "VelociCAT"}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {hasMedal ? (
+                      <LaurelBadge position={displayPos} size={isFinal ? "sm" : "xs"} />
+                    ) : !isFinal && displayPos != null ? (
+                      <span className="rounded bg-yellow-400 px-2 py-0.5 text-xs font-black text-gray-950">
+                        P{displayPos}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
+                {(u.time || u.gap || u.message) && (
+                  <p className={`mt-2 text-sm ${isActiveLive ? "text-gray-300" : "text-gray-700"}`}>
+                    {u.message && (
+                      <span
+                        className={`block ${
+                          isFinal
+                            ? isActiveLive
+                              ? "font-bold text-white"
+                              : "font-bold text-gray-900"
+                            : isActiveLive
+                              ? "text-gray-300"
+                              : "text-gray-600"
+                        }`}
+                      >
+                        {u.message}
+                      </span>
+                    )}
+                    {(u.time || u.gap) && (
+                      <span
+                        className={`mt-1 inline-block font-mono ${
+                          isFinal ? "text-xs opacity-80" : "text-sm font-bold"
+                        }`}
+                      >
+                        {u.time && <>⏱️ {u.time}</>}
+                        {u.gap && (
+                          <span className={isActiveLive ? "text-gray-400" : "text-gray-500"}>
+                            {" "}
+                            (dif: {u.gap})
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
-              {(u.time || u.gap || u.message) && (
-                <p className={`mt-2 text-sm ${isActiveLive ? "text-gray-300" : "text-gray-700"}`}>
-                  {u.time && <span className="font-mono font-bold">⏱️ {u.time}</span>}
-                  {u.gap && (
-                    <span className={`font-mono ${isActiveLive ? "text-gray-400" : "text-gray-500"}`}>
-                      {" "}
-                      (dif: {u.gap})
-                    </span>
-                  )}
-                  {u.message && (
-                    <span className={`block mt-1 ${isActiveLive ? "text-gray-300" : "text-gray-600"}`}>
-                      {u.message}
-                    </span>
-                  )}
-                </p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="mt-5 rounded-xl border-2 border-dashed border-gray-200 p-8 text-center">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../utils/supabase";
+import LaurelBadge from "./LaurelBadge";
 
 export type LiveItem = {
   id: number;
@@ -91,7 +92,18 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
     return () => clearInterval(timer);
   }, [fetchLiveUpdates, intervalDuration]);
 
-  const latestActive = active[0];
+  const isFinalStageName = (stage?: string | null) =>
+    /classificaci[oó]\s*(?:final|provisional)|^final\b/i.test(String(stage || ""));
+
+  const isPodiumPos = (pos: number | null | undefined): pos is 1 | 2 | 3 =>
+    pos === 1 || pos === 2 || pos === 3;
+
+  const latestActive = active.find((item) => isFinalStageName(item.stage)) || active[0];
+  const latestIsFinal = latestActive ? isFinalStageName(latestActive.stage) : false;
+  const latestDisplayPos = latestActive
+    ? latestActive.category_position ?? latestActive.position
+    : null;
+  const latestHasMedal = isPodiumPos(latestDisplayPos);
 
   return (
     <div className="space-y-10">
@@ -156,48 +168,58 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-red-500/50 pb-5">
             <div>
               <span className="inline-block rounded-full bg-yellow-400 px-3 py-1 text-xs font-black uppercase text-red-950">
-                Últim Tram Registrat
+                {latestIsFinal ? "🏁 Classificació" : "Últim Tram Registrat"}
               </span>
               <h2 className="mt-2 text-3xl sm:text-4xl font-black italic uppercase">
                 {latestActive.rally_events?.name || "Rally en Directe"}
               </h2>
               <p className="text-red-100 font-bold mt-1 text-base">
-                {latestActive.stage ? `Tram: ${latestActive.stage}` : "Actualització d'etapa"} · Pilot:{" "}
+                {latestActive.stage ? latestActive.stage : "Actualització d'etapa"} · Pilot:{" "}
                 <span className="text-white font-black">{latestActive.drivers?.name || "VelociCAT"}</span>
               </p>
             </div>
 
             <div className="flex items-center gap-4">
-              {latestActive.position != null && (
+              {latestHasMedal ? (
+                <div className="rounded-2xl bg-white/10 px-5 py-3 text-center border border-white/20 backdrop-blur-sm">
+                  <LaurelBadge position={latestDisplayPos} size="lg" className="!h-16" />
+                </div>
+              ) : !latestIsFinal && latestDisplayPos != null ? (
                 <div className="rounded-2xl bg-gray-950/80 px-5 py-3 text-center border border-white/10 backdrop-blur-sm">
-                  <div className="text-xs font-bold uppercase text-gray-400">Pos. General</div>
-                  <div className="text-4xl font-black text-white">P{latestActive.position}</div>
+                  <div className="text-3xl sm:text-4xl font-black leading-none text-yellow-400">
+                    P{latestDisplayPos}
+                  </div>
                 </div>
-              )}
-              {latestActive.category_position != null && (
-                <div className="rounded-2xl bg-yellow-400 px-5 py-3 text-center shadow-lg text-gray-950">
-                  <div className="text-xs font-black uppercase text-red-950">Classe</div>
-                  <div className="text-4xl font-black">P{latestActive.category_position}</div>
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
 
           {(latestActive.time || latestActive.gap || latestActive.message) && (
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
+                {latestActive.message && (
+                  <p className={`${latestIsFinal ? "text-lg font-black text-white" : "text-base text-red-50 font-medium"}`}>
+                    {latestActive.message}
+                  </p>
+                )}
                 {(latestActive.time || latestActive.gap) && (
-                  <p className="text-xl font-mono font-bold tracking-tight">
+                  <p
+                    className={
+                      latestIsFinal
+                        ? "text-sm font-mono font-bold text-red-100/90"
+                        : "text-xl font-mono font-bold tracking-tight"
+                    }
+                  >
                     {latestActive.time && (
                       <span>
-                        ⏱️ Temps: <span className="font-black text-yellow-300">{latestActive.time}</span>
+                        ⏱️ {latestIsFinal ? "Temps acumulat:" : "Temps:"}{" "}
+                        <span className={latestIsFinal ? "font-bold text-yellow-200" : "font-black text-yellow-300"}>
+                          {latestActive.time}
+                        </span>
                       </span>
                     )}
                     {latestActive.gap && <span className="text-red-200"> · Dif: {latestActive.gap}</span>}
                   </p>
-                )}
-                {latestActive.message && (
-                  <p className="text-base text-red-50 font-medium mt-1">{latestActive.message}</p>
                 )}
               </div>
               <span className="text-xs text-red-200 font-mono">
@@ -224,34 +246,39 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
         {active.length ? (
           <div className="mt-6 space-y-4">
             {active.map((item, idx) => {
-              const posBadgeColor =
-                item.position === 1
-                  ? "bg-amber-400 text-gray-950"
-                  : item.position === 2
-                  ? "bg-slate-300 text-gray-950"
-                  : item.position === 3
-                  ? "bg-amber-700 text-white"
-                  : "bg-gray-950 text-white";
+              const isFinal = isFinalStageName(item.stage);
+              const displayPos = item.category_position ?? item.position;
+              const hasMedal = isPodiumPos(displayPos);
 
               return (
                 <article
                   key={item.id}
-                  className={`rounded-2xl border bg-white p-5 shadow-sm transition hover:shadow-md ${
-                    idx === 0 ? "border-red-400 ring-2 ring-red-100" : "border-gray-200"
+                  className={`rounded-2xl border p-5 shadow-sm transition hover:shadow-md ${
+                    isFinal
+                      ? "border-yellow-400 bg-yellow-50/40 ring-2 ring-yellow-300/60"
+                      : idx === 0
+                        ? "border-red-400 bg-white ring-2 ring-red-100"
+                        : "border-gray-200 bg-white"
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-black uppercase text-red-600">
                           {item.rally_events?.name || "Rally"}
                         </span>
                         {item.stage && (
-                          <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-black text-gray-800">
-                            {item.stage}
+                          <span
+                            className={`rounded px-2 py-0.5 text-xs font-black ${
+                              isFinal
+                                ? "bg-gray-950 text-yellow-400 uppercase"
+                                : "bg-gray-100 text-gray-800"
+                            }`}
+                          >
+                            {isFinal ? `🏁 ${item.stage}` : item.stage}
                           </span>
                         )}
-                        {idx === 0 && (
+                        {idx === 0 && !isFinal && (
                           <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-black text-red-700 uppercase animate-pulse">
                             Més recent
                           </span>
@@ -262,33 +289,37 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
                       </h3>
                     </div>
 
-                    <div className="flex gap-2">
-                      {item.position != null && (
-                        <div className={`rounded-xl px-4 py-2 text-center font-black ${posBadgeColor}`}>
-                          <div className="text-[10px] font-bold uppercase opacity-80">General</div>
-                          <div className="text-2xl font-black leading-tight">P{item.position}</div>
+                    <div className="flex items-center gap-2">
+                      {hasMedal ? (
+                        <LaurelBadge position={displayPos} size={isFinal ? "lg" : "md"} />
+                      ) : !isFinal && displayPos != null ? (
+                        <div className="rounded-xl bg-gray-950 px-4 py-2 text-center font-black text-yellow-400">
+                          <div className="text-2xl font-black leading-tight">P{displayPos}</div>
                         </div>
-                      )}
-                      {item.category_position != null && (
-                        <div className="rounded-xl bg-yellow-400 px-4 py-2 text-center text-gray-950 font-black">
-                          <div className="text-[10px] font-bold uppercase opacity-80">Classe</div>
-                          <div className="text-2xl font-black leading-tight">P{item.category_position}</div>
-                        </div>
-                      )}
+                      ) : null}
                     </div>
                   </div>
 
                   {item.message && (
-                    <p className="mt-3 whitespace-pre-wrap text-gray-700 text-sm font-medium">
+                    <p
+                      className={`mt-3 whitespace-pre-wrap ${
+                        isFinal ? "text-gray-900 text-sm font-bold" : "text-gray-700 text-sm font-medium"
+                      }`}
+                    >
                       {item.message}
                     </p>
                   )}
 
                   {(item.time || item.gap) && (
-                    <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3 text-sm font-bold text-gray-600">
+                    <div
+                      className={`mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3 font-bold ${
+                        isFinal ? "text-xs text-gray-500" : "text-sm text-gray-600"
+                      }`}
+                    >
                       {item.time && (
                         <span className="font-mono">
-                          ⏱️ Temps: <b className="text-gray-950">{item.time}</b>
+                          ⏱️ {isFinal ? "Temps acumulat:" : "Temps:"}{" "}
+                          <b className={isFinal ? "text-gray-700" : "text-gray-950"}>{item.time}</b>
                         </span>
                       )}
                       {item.gap && (

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "../../utils/supabase";
 import EventRecommendationsModal from "../../components/admin/EventRecommendationsModal";
+import LaurelBadge from "../../components/LaurelBadge";
 import { CONTACT_SUBJECTS, resolveContactSubject } from "../../utils/contactSubjects";
 
 type Row = Record<string, any>;
@@ -2468,12 +2469,12 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
     },
     {
       num: "02",
-      title: "Durant el rally · Publicar trams (Automàtic o Manual)",
+      title: "Durant el rally · Publicar trams i classificació (PDE-Racing, URL o Manual)",
       points: [
-        "Mode Automàtic (Live Timing Extractor): selecciona el rally i el pilot, enganxa la URL oficial de cronometratge (Fotomotor, TiemposOnline, etc.) i prem «Analitzar i extreure temps ara». Revisa els trams detectats i prem «Publicar al Rally LIVE».",
-        "Pla B (si la web oficial bloqueja l'accés o carrega amb JS): canvia a «Enganxar taula/text», copia la taula de temps des del navegador i enganxa-la directament.",
-        "Auto-escaneig: activa «Auto-escanejar cada 2 min» perquè re-analitzi la URL automàticament. Si marques també «Publicar nous automàticament», cada tram nou es publicarà sol sense haver de prémer cap botó.",
-        "Diversos pilots a la mateixa cursa: només cal canviar el selector «Pilot a seguir» i repetir l'extracció. Cada pilot desa els seus propis trams sense sobreescriure els altres.",
+        "Mode PDE-Racing (recomanat per a Catalunya): tria la prova a la pestanya «🏁 PDE-Racing (Directe)» (o enganxa https://www.pde-racing.com/home.php#). Prem «✨ Detectar pilots de VelociCAT» per marcar automàticament tots els pilots de l'equip que hi corren, o marca'ls manualment amb les caselles.",
+        "En prémer «Analitzar i extreure temps ara», l'extractor obté en una sola passada TOTS els trams cronometrats + la Classificació Final de tots els pilots marcats, prioritzant sempre la posició de la seva categoria.",
+        "Altres webs oficials (Fotomotor, TiemposOnline, etc.): enganxa la URL a la pestanya «🌐 Altra URL Oficial» o fes servir el Pla B («📋 Enganxar taula/text») copiant el text del navegador.",
+        "Auto-escaneig: activa «Auto-escanejar cada 2 min» perquè re-analitzi tots els pilots marcats automàticament. Si marques també «Publicar nous automàticament», cada tram nou i l'actualització de la classificació es publicaran sols.",
         "Mode Manual: prem «+ Crear Rally LIVE» per publicar un tram, incidència o comentari ràpid a mà.",
       ],
     },
@@ -2488,8 +2489,8 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
       num: "04",
       title: "En acabar la cursa · Tancar directe i passar a Palmarès",
       points: [
-        "Prem «Consolidar a Resultats» (o «Finalitzar Rally» → Acceptar): l'assistent agafa automàticament l'últim tram de cada pilot perquè revisis cotxe, copilot, posició general, posició de classe i temps final.",
-        "En confirmar, els resultats oficials es publiquen al Palmarès de cada pilot (amb corona d'or/plata/bronze si hi ha podi) i a la fitxa del rally.",
+        "Prem «Consolidar a Resultats» (o «Finalitzar Rally» → Acceptar): l'assistent agafa automàticament el resultat de «Classificació Final» (o l'últim tram) de cada pilot.",
+        "En confirmar, els podis (1r, 2n i 3r) apareixeran automàticament amb la seva medalla oficial a la targeta del pilot (/pilots) i a la fitxa del rally (/rallys/[id]).",
         "Els trams del directe queden arxivats (el bàner vermell desapareix de la web i la fitxa del rally conserva el resum tram a tram).",
       ],
     },
@@ -2639,12 +2640,28 @@ function ConsolidarResultatsModal({
 
         const extractedRows: any[] = [];
         for (const [dId, updates] of map.entries()) {
-          const latest = updates[updates.length - 1];
+          // Prioritzem explícitament el registre de "Classificació Final" / "Provisional" si existeix
+          const finalRow = [...updates]
+            .reverse()
+            .find((u) => /classificaci[oó]\s*(?:final|provisional)|^final\b/i.test(String(u.stage || "")));
+          const latest = finalRow || updates[updates.length - 1];
           const driverObj = drivers.find((d) => d.id === dId) || latest.drivers;
           const defaultCarId = driverObj?.carId || (cars[0] ? cars[0].id : null);
           const carObj = cars.find((c) => c.id === defaultCarId);
-          const defaultCat = carObj?.fiaGroup || "Rally";
-          const isDnf = /dnf|abandó|avaria|accident|sortida/i.test(latest.message || "");
+          const msgText = String(latest.message || "");
+          const stageText = String(latest.stage || "");
+
+          // Intentem extreure el nom de categoria del missatge de PDE-Racing/Live
+          const catFromMsg =
+            msgText.match(/a\s+([^()]+?)\s*$/i)?.[1]?.trim() ||
+            msgText.match(/\(([^()]+)\)\s*$/)?.[1]?.trim() ||
+            "";
+          const defaultCat = catFromMsg || carObj?.fiaGroup || "Rally";
+
+          const isDsq = /\bdsq\b|desqualif|excl/i.test(`${stageText} ${msgText}`);
+          const isDns = /\bdns\b|no pren la sortida/i.test(`${stageText} ${msgText}`);
+          const isDnf = !isDsq && !isDns && /\bdnf\b|aband[oó]|avaria|accident|sortida/i.test(`${stageText} ${msgText}`);
+          const resolvedStatus = isDsq ? "dsq" : isDns ? "dns" : isDnf ? "dnf" : "finished";
 
           extractedRows.push({
             driver_id: dId || (drivers[0] ? drivers[0].id : null),
@@ -2656,8 +2673,10 @@ function ConsolidarResultatsModal({
             category_position: latest.category_position != null ? String(latest.category_position) : "",
             time: latest.time || "",
             gap: latest.gap || "",
-            status: isDnf ? "dnf" : "finished",
-            summary: latest.stage ? `Oficialitzat des del Live (${latest.stage})` : (latest.message || ""),
+            status: resolvedStatus,
+            summary:
+              msgText ||
+              (latest.stage ? `Oficialitzat des del Live (${latest.stage})` : ""),
             latestStage: latest.stage || "Últim tram",
             included: true,
           });
@@ -2907,27 +2926,27 @@ function ConsolidarResultatsModal({
                       </select>
                     </div>
 
-                    {/* Posició General */}
+                    {/* Posició Categoria (Prioritària) */}
                     <div>
-                      <label className="block font-bold text-gray-600 mb-1">Pos. General:</label>
-                      <input
-                        type="number"
-                        placeholder="Ex: 4"
-                        value={row.overall_position}
-                        onChange={(e) => updateRow(idx, { overall_position: e.target.value })}
-                        className="w-full border rounded-lg p-2 font-black text-gray-900"
-                      />
-                    </div>
-
-                    {/* Posició Categoria */}
-                    <div>
-                      <label className="block font-bold text-gray-600 mb-1">Pos. Classe:</label>
+                      <label className="block font-black text-red-700 mb-1">Pos. Categoria ★:</label>
                       <input
                         type="number"
                         placeholder="Ex: 1"
                         value={row.category_position}
                         onChange={(e) => updateRow(idx, { category_position: e.target.value })}
-                        className="w-full border rounded-lg p-2 font-black text-gray-900"
+                        className="w-full border-2 border-yellow-400 bg-yellow-50/40 rounded-lg p-2 font-black text-gray-900"
+                      />
+                    </div>
+
+                    {/* Posició General (Opcional) */}
+                    <div>
+                      <label className="block font-bold text-gray-500 mb-1">Pos. General (opcional):</label>
+                      <input
+                        type="number"
+                        placeholder="Opcional"
+                        value={row.overall_position}
+                        onChange={(e) => updateRow(idx, { overall_position: e.target.value })}
+                        className="w-full border rounded-lg p-2 font-bold text-gray-700"
                       />
                     </div>
 
@@ -3066,10 +3085,36 @@ function LiveSyncStation({
   onError: (msg: string) => void;
 }) {
   const [selectedEventId, setSelectedEventId] = useState<number | "">("");
-  const [selectedDriverId, setSelectedDriverId] = useState<number | "">("");
-  const [timingUrl, setTimingUrl] = useState("");
+  const [selectedDriverIds, setSelectedDriverIds] = useState<number[]>([]);
+  const [autoDetectedDriverIds, setAutoDetectedDriverIds] = useState<number[]>([]);
+  const [autoDetectedUnmatched, setAutoDetectedUnmatched] = useState<
+    Array<{ pilotName: string; copilotName: string | null; carModel: string | null }>
+  >([]);
+  const [detectingVelocicat, setDetectingVelocicat] = useState(false);
+  const [timingUrl, setTimingUrl] = useState("https://www.pde-racing.com/home.php#");
   const [rawText, setRawText] = useState("");
-  const [inputMode, setInputMode] = useState<"url" | "text">("url");
+  const [inputMode, setInputMode] = useState<"pde" | "url" | "text">("pde");
+
+  // Estats específics per a PDE-Racing
+  const [pdeCatalog, setPdeCatalog] = useState<
+    Array<{ id: number; date: string; title: string; subtitle: string; isFeatured?: boolean }>
+  >([]);
+  const [pdeEventId, setPdeEventId] = useState<number | "">("");
+  const [pdeTrophies, setPdeTrophies] = useState<Array<{ id: number; name: string }>>([]);
+  const [pdeCategoryMode, setPdeCategoryMode] = useState<string>("auto");
+  const [pdeLoadingCatalog, setPdeLoadingCatalog] = useState(false);
+  const [pdeDetectedInfo, setPdeDetectedInfo] = useState<{
+    eventTitle: string;
+    dateText?: string;
+    drivers?: Array<{
+      driverId: number | null;
+      driverName: string;
+      selectedCategoryName?: string;
+      carModel?: string | null;
+      stagesCount: number;
+      note?: string;
+    }>;
+  } | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [detectedStages, setDetectedStages] = useState<any[]>([]);
@@ -3081,6 +3126,19 @@ function LiveSyncStation({
   const [importing, setImporting] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const wasManualCancelRef = useRef(false);
+  const hasInitDriversRef = useRef(false);
+
+  const getStageSelectionKey = useCallback(
+    (st: { driverId?: number | null; driverName?: string; stage: string }) =>
+      `${st.driverId ?? st.driverName ?? "0"}::${String(st.stage || "").trim().toUpperCase()}`,
+    []
+  );
+
+  const toggleDriverSelection = useCallback((driverId: number) => {
+    setSelectedDriverIds((prev) =>
+      prev.includes(driverId) ? prev.filter((id) => id !== driverId) : [...prev, driverId]
+    );
+  }, []);
 
   const cancelExtraction = useCallback(() => {
     wasManualCancelRef.current = true;
@@ -3094,6 +3152,7 @@ function LiveSyncStation({
     setDetectedStages([]);
     setSelectedStages({});
     setExtractSource("");
+    setPdeDetectedInfo(null);
   }, []);
 
   useEffect(() => {
@@ -3102,29 +3161,171 @@ function LiveSyncStation({
     };
   }, []);
 
+  const detectVelocicatDrivers = useCallback(
+    async (explicitEventId?: number, silent = false) => {
+      const targetId = explicitEventId ?? (pdeEventId !== "" ? Number(pdeEventId) : undefined);
+      setDetectingVelocicat(true);
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) return;
+
+        const qs = targetId
+          ? `?provider=pde-racing&action=detect&eventId=${targetId}`
+          : `?provider=pde-racing&action=detect`;
+
+        const res = await fetch(`/api/extract-rally-times${qs}`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || "No s'han pogut detectar els pilots a PDE-Racing.");
+
+        if (data.eventMeta && Array.isArray(data.eventMeta.trophies)) {
+          setPdeTrophies(data.eventMeta.trophies);
+        }
+
+        const matchedIds: number[] = Array.isArray(data.matchedDriverIds)
+          ? data.matchedDriverIds.map((id: unknown) => Number(id)).filter((id: number) => Number.isInteger(id))
+          : [];
+        const unmatched = Array.isArray(data.detectedEntries)
+          ? data.detectedEntries
+              .filter((e: any) => e.matchedDriverId == null && e.isVelocicatTeam)
+              .map((e: any) => ({
+                pilotName: String(e.pilotName || ""),
+                copilotName: e.copilotName ? String(e.copilotName) : null,
+                carModel: e.carModel ? String(e.carModel) : null,
+              }))
+          : [];
+
+        setAutoDetectedDriverIds(matchedIds);
+        setAutoDetectedUnmatched(unmatched);
+
+        if (matchedIds.length > 0) {
+          setSelectedDriverIds(matchedIds);
+          if (!silent) {
+            onSuccess(
+              `Detectats i marcats automàticament ${matchedIds.length} ${
+                matchedIds.length === 1 ? "pilot" : "pilots"
+              } de VelociCAT a ${data.eventTitle || "PDE-Racing"}.`
+            );
+          }
+        } else if (!silent) {
+          onSuccess(
+            unmatched.length > 0
+              ? `S'han detectat ${unmatched.length} equips inscrits com a VelociCAT a ${data.eventTitle || "PDE-Racing"}, però no coincideixen encara amb cap nom de la pestanya Pilots.`
+              : `No s'ha trobat cap pilot de VelociCAT inscrit o classificat a ${data.eventTitle || "aquesta prova"}. Pots marcar els pilots manualment.`
+          );
+        }
+      } catch (err: any) {
+        if (!silent) onError(err?.message || "Error detectant pilots de VelociCAT.");
+      } finally {
+        setDetectingVelocicat(false);
+      }
+    },
+    [pdeEventId, onError, onSuccess]
+  );
+
+  const loadPdeCatalog = useCallback(async () => {
+    setPdeLoadingCatalog(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+
+      const res = await fetch("/api/extract-rally-times?provider=pde-racing", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "No s'ha pogut carregar el catàleg de PDE-Racing.");
+
+      if (Array.isArray(data.events)) {
+        setPdeCatalog(data.events);
+        const initialId = data.featuredEventId || data.events[0]?.id || "";
+        setPdeEventId((current) => (current !== "" ? current : initialId));
+      }
+      if (data.eventMeta && Array.isArray(data.eventMeta.trophies)) {
+        setPdeTrophies(data.eventMeta.trophies);
+      }
+    } catch (err: any) {
+      onError(err?.message || "No s'ha pogut connectar amb PDE-Racing.");
+    } finally {
+      setPdeLoadingCatalog(false);
+    }
+  }, [onError]);
+
+  const loadPdeEventMeta = useCallback(async (targetId: number) => {
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const res = await fetch(`/api/extract-rally-times?provider=pde-racing&eventId=${targetId}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.eventMeta && Array.isArray(data.eventMeta.trophies)) {
+        setPdeTrophies(data.eventMeta.trophies);
+      }
+    } catch {
+      // Silenciós: les categories també es retornen en extreure temps
+    }
+  }, []);
+
+  useEffect(() => {
+    if (inputMode === "pde" && pdeCatalog.length === 0 && !pdeLoadingCatalog) {
+      void loadPdeCatalog();
+    }
+  }, [inputMode, pdeCatalog.length, pdeLoadingCatalog, loadPdeCatalog]);
+
   const matchesLiveStage = useCallback(
-    (r: Row, stageName: string) =>
-      Number(r.event_id) === Number(selectedEventId) &&
-      (selectedDriverId !== "" ? Number(r.driver_id) === Number(selectedDriverId) : r.driver_id == null) &&
-      String(r.stage || "").trim().toUpperCase() === String(stageName || "").trim().toUpperCase(),
-    [selectedEventId, selectedDriverId]
+    (r: Row, st: { driverId?: number | null; stage: string }) => {
+      const targetDriverId = st.driverId != null ? Number(st.driverId) : null;
+      return (
+        Number(r.event_id) === Number(selectedEventId) &&
+        (targetDriverId != null ? Number(r.driver_id) === targetDriverId : r.driver_id == null) &&
+        String(r.stage || "").trim().toUpperCase() === String(st.stage || "").trim().toUpperCase()
+      );
+    },
+    [selectedEventId]
   );
 
   const upsertStagesToSupabase = useCallback(
     async (stagesToSave: any[]) => {
       let count = 0;
       for (const st of stagesToSave) {
-        const existing = liveRows.find((r) => matchesLiveStage(r, st.stage));
+        const targetDriverId =
+          st.driverId != null && Number.isInteger(Number(st.driverId))
+            ? Number(st.driverId)
+            : selectedDriverIds.length === 1
+              ? selectedDriverIds[0]
+              : null;
+        const existing = liveRows.find((r) =>
+          matchesLiveStage(r, { driverId: targetDriverId, stage: st.stage })
+        );
+        const catPos = st.category_position != null ? Number(st.category_position) : null;
+        const fallbackPos = catPos == null && st.position != null ? Number(st.position) : null;
 
         const payload = {
           event_id: Number(selectedEventId),
-          driver_id: selectedDriverId !== "" ? Number(selectedDriverId) : null,
+          driver_id: targetDriverId,
           stage: st.stage,
           time: st.time,
           gap: st.gap,
-          position: st.position,
-          category_position: st.category_position,
-          message: st.message || (st.position ? `Tram finalitzat en P${st.position}` : "Temps registrat"),
+          position: fallbackPos,
+          category_position: catPos,
+          message:
+            st.message ||
+            (catPos != null
+              ? catPos === 1
+                ? "1r"
+                : catPos === 2
+                  ? "2n"
+                  : catPos === 3
+                    ? "3r"
+                    : `P${catPos}`
+              : "Temps registrat"),
           is_live: true,
         };
 
@@ -3137,7 +3338,7 @@ function LiveSyncStation({
       }
       return count;
     },
-    [liveRows, matchesLiveStage, selectedEventId, selectedDriverId]
+    [liveRows, matchesLiveStage, selectedEventId, selectedDriverIds]
   );
 
   // Inicialització per defecte
@@ -3145,26 +3346,35 @@ function LiveSyncStation({
     if (events.length > 0 && selectedEventId === "") {
       setSelectedEventId(events[0].id);
     }
-    if (drivers.length > 0 && selectedDriverId === "") {
-      setSelectedDriverId(drivers[0].id);
+    if (drivers.length > 0 && !hasInitDriversRef.current) {
+      hasInitDriversRef.current = true;
+      setSelectedDriverIds(drivers.map((d) => d.id));
     }
-  }, [events, drivers, selectedEventId, selectedDriverId]);
+  }, [events, drivers, selectedEventId]);
 
-  // Recuperar URL guardada de localStorage quan canvia el rally
+  // Recuperar URL o ID de PDE-Racing guardats de localStorage quan canvia el rally
   useEffect(() => {
     if (selectedEventId !== "") {
       try {
         const saved = localStorage.getItem("velocicat_live_url_" + selectedEventId);
         if (saved) setTimingUrl(saved);
+        const savedPde = localStorage.getItem("velocicat_pde_event_" + selectedEventId);
+        if (savedPde && Number.isInteger(Number(savedPde)) && Number(savedPde) > 0) {
+          setPdeEventId(Number(savedPde));
+        }
       } catch {
         // Ignorar errors de localStorage
       }
     }
   }, [selectedEventId]);
 
-  // Executar extracció
+  // Executar extracció per a tots els pilots marcats
   const extractTimes = useCallback(
     async (isAuto = false) => {
+      if (selectedDriverIds.length === 0) {
+        if (!isAuto) onError("Marca com a mínim un pilot per rastrejar (o prem «Detectar pilots de VelociCAT»).");
+        return;
+      }
       if (inputMode === "url" && !timingUrl.trim()) {
         if (!isAuto) onError("Introdueix la URL oficial on es publiquen els temps.");
         return;
@@ -3174,12 +3384,11 @@ function LiveSyncStation({
         return;
       }
 
-      // Cancel·lar qualsevol anàlisi prèvia abans d'iniciar-ne una de nova
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
       wasManualCancelRef.current = false;
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      const timeoutId = setTimeout(() => controller.abort(), 28000);
 
       setLoading(true);
       try {
@@ -3189,7 +3398,13 @@ function LiveSyncStation({
         if (!session?.access_token) throw new Error("Cal tenir la sessió iniciada.");
 
         const selEv = events.find((e) => e.id === Number(selectedEventId));
-        const selDr = drivers.find((d) => d.id === Number(selectedDriverId));
+        const targetDriversPayload = selectedDriverIds
+          .map((id) => drivers.find((d) => d.id === id))
+          .filter((d): d is Option => Boolean(d))
+          .map((d) => ({ id: d.id, name: d.label.trim() }));
+
+        const isPdeUrlInput =
+          inputMode === "url" && /pde-racing\.com/i.test(timingUrl.trim());
 
         const res = await fetch("/api/extract-rally-times", {
           method: "POST",
@@ -3199,10 +3414,23 @@ function LiveSyncStation({
             Authorization: `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({
-            url: inputMode === "url" ? timingUrl.trim() : undefined,
+            url:
+              inputMode === "pde"
+                ? "https://www.pde-racing.com/home.php#"
+                : inputMode === "url"
+                  ? timingUrl.trim()
+                  : undefined,
             rawText: inputMode === "text" ? rawText.trim() : undefined,
-            driverName: selDr ? selDr.label.trim() : "VelociCAT",
+            drivers: targetDriversPayload,
             rallyName: selEv ? selEv.label : undefined,
+            pdeEventId:
+              inputMode === "pde" && pdeEventId !== ""
+                ? Number(pdeEventId)
+                : isPdeUrlInput && pdeEventId !== ""
+                  ? Number(pdeEventId)
+                  : undefined,
+            pdeCategoryMode:
+              inputMode === "pde" || isPdeUrlInput ? pdeCategoryMode : undefined,
           }),
         });
         clearTimeout(timeoutId);
@@ -3210,21 +3438,57 @@ function LiveSyncStation({
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data?.error || `Error del servidor (HTTP ${res.status}) connectant amb la web de temps.`);
 
+        if (data.pdeMeta) {
+          setPdeDetectedInfo({
+            eventTitle: data.pdeMeta.eventTitle,
+            dateText: data.pdeMeta.dateText,
+            drivers: Array.isArray(data.pdeMeta.drivers) ? data.pdeMeta.drivers : undefined,
+          });
+          if (data.pdeMeta.eventId) {
+            setPdeEventId(Number(data.pdeMeta.eventId));
+            if (selectedEventId !== "") {
+              try {
+                localStorage.setItem("velocicat_pde_event_" + selectedEventId, String(data.pdeMeta.eventId));
+              } catch {
+                // Ignore
+              }
+            }
+          }
+          if (Array.isArray(data.pdeMeta.trophies)) {
+            setPdeTrophies(data.pdeMeta.trophies);
+          }
+          if (Array.isArray(data.pdeMeta.catalogEvents) && data.pdeMeta.catalogEvents.length > 0) {
+            setPdeCatalog(data.pdeMeta.catalogEvents);
+          }
+        } else {
+          setPdeDetectedInfo(null);
+        }
+
         if (Array.isArray(data.stages)) {
           setDetectedStages(data.stages);
-          setExtractSource(data.source === "ai" ? "Intel·ligència Artificial (IA)" : "Parser de taules automàtic");
+          setExtractSource(
+            data.source === "pde-racing"
+              ? "Connector natiu PDE-Racing"
+              : data.source === "ai"
+                ? "Intel·ligència Artificial (IA)"
+                : "Parser de taules automàtic"
+          );
 
-          // Seleccionar per defecte només els trams nous d'aquest rally i pilot
           const newMap: Record<string, boolean> = {};
           const brandNewStages: any[] = [];
           data.stages.forEach((st: any) => {
-            const alreadyExists = liveRows.some((r) => matchesLiveStage(r, st.stage));
-            newMap[st.stage] = !alreadyExists;
-            if (!alreadyExists) brandNewStages.push(st);
+            const key = getStageSelectionKey(st);
+            const existingRow = liveRows.find((r) => matchesLiveStage(r, st));
+            const isChangedFinal =
+              st.entry_type === "final" &&
+              existingRow &&
+              (existingRow.category_position !== st.category_position || existingRow.time !== st.time);
+            const shouldSelect = !existingRow || Boolean(isChangedFinal);
+            newMap[key] = shouldSelect;
+            if (shouldSelect) brandNewStages.push(st);
           });
           setSelectedStages(newMap);
 
-          // Guardar URL per a aquest rally
           if (inputMode === "url" && timingUrl.trim() && selectedEventId !== "") {
             try {
               localStorage.setItem("velocicat_live_url_" + selectedEventId, timingUrl.trim());
@@ -3235,14 +3499,30 @@ function LiveSyncStation({
 
           if (isAuto && autoPublish && brandNewStages.length > 0 && selectedEventId !== "") {
             const publishedCount = await upsertStagesToSupabase(brandNewStages);
-            onSuccess(`Auto-sync: publicats ${publishedCount} trams nous automàticament al Rally LIVE!`);
+            onSuccess(`Auto-sync: publicats ${publishedCount} registres nous automàticament al Rally LIVE!`);
             onRefresh();
           } else if (!isAuto) {
-            onSuccess(
-              data.stages.length > 0
-                ? `S'han detectat ${data.stages.length} trams (${data.source === "ai" ? "amb IA" : "amb parser de taules"}).`
-                : "No s'ha trobat cap temps per a aquest pilot. Prova d'enganxar la taula manualment (Pla B) o comprova el nom del pilot."
-            );
+            if (data.stages.length > 0) {
+              const uniqueDriversFound = new Set(
+                data.stages.map((s: any) => s.driverName || String(s.driverId || ""))
+              ).size;
+              onSuccess(
+                `Detectats ${data.stages.length} registres de ${uniqueDriversFound} ${
+                  uniqueDriversFound === 1 ? "pilot" : "pilots"
+                } (${
+                  data.source === "pde-racing"
+                    ? "PDE-Racing"
+                    : data.source === "ai"
+                      ? "IA"
+                      : "parser de taules"
+                }).`
+              );
+            } else {
+              onSuccess(
+                data.note ||
+                  "No s'ha trobat cap temps per als pilots seleccionats. Comprova la prova seleccionada o fes clic a «Detectar pilots de VelociCAT»."
+              );
+            }
           }
         }
       } catch (err: any) {
@@ -3251,7 +3531,7 @@ function LiveSyncStation({
           if (wasManualCancelRef.current) {
             onSuccess("Anàlisi de temps cancel·lada.");
           } else if (!isAuto) {
-            onError("L'anàlisi ha trigat massa (més de 25 s) i s'ha aturat. Prova el Pla B (enganxar taula/text).");
+            onError("L'anàlisi ha trigat massa (més de 28 s) i s'ha aturat. Prova el Pla B (enganxar taula/text).");
           }
         } else if (!isAuto) {
           onError(err?.message || "Error analitzant els temps.");
@@ -3269,13 +3549,16 @@ function LiveSyncStation({
       timingUrl,
       rawText,
       selectedEventId,
-      selectedDriverId,
+      selectedDriverIds,
       events,
       drivers,
       liveRows,
+      getStageSelectionKey,
       matchesLiveStage,
       autoPublish,
       upsertStagesToSupabase,
+      pdeEventId,
+      pdeCategoryMode,
       onRefresh,
       onSuccess,
       onError,
@@ -3316,7 +3599,7 @@ function LiveSyncStation({
       onError("Selecciona un rally abans de publicar els trams.");
       return;
     }
-    const toImport = detectedStages.filter((st) => selectedStages[st.stage] !== false);
+    const toImport = detectedStages.filter((st) => selectedStages[getStageSelectionKey(st)] !== false);
     if (toImport.length === 0) {
       onError("No hi ha cap tram seleccionat per a importar.");
       return;
@@ -3325,7 +3608,7 @@ function LiveSyncStation({
     setImporting(true);
     try {
       const count = await upsertStagesToSupabase(toImport);
-      onSuccess(`S'han publicat ${count} trams correctament al Rally LIVE!`);
+      onSuccess(`S'han publicat ${count} registres correctament al Rally LIVE!`);
       discardDetectedStages();
       onRefresh();
     } catch (err: any) {
@@ -3354,7 +3637,7 @@ function LiveSyncStation({
           </div>
           <h2 className="text-2xl font-black italic uppercase mt-1">Live Timing Extractor</h2>
           <p className="text-xs text-gray-400 mt-0.5">
-            Vincula la URL del cronometratge oficial (Fotomotor, TiemposOnline, etc.) per extreure temps sense haver d'escriure'ls a mà.
+            Connexió directa amb <b>PDE-Racing</b> (pde-racing.com) o qualsevol web oficial de cronometratge: extreu cada tram i la posició final de categoria.
           </p>
         </div>
 
@@ -3393,8 +3676,8 @@ function LiveSyncStation({
         </div>
       </div>
 
-      {/* CONFIGURACIÓ DE RALLY I PILOT */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* CONFIGURACIÓ DE RALLY I PILOTS A RASTREJAR */}
+      <div className="space-y-4">
         <div>
           <label className="block text-xs font-bold uppercase text-gray-400 mb-1">Rally en curs *</label>
           <select
@@ -3410,25 +3693,105 @@ function LiveSyncStation({
           </select>
         </div>
 
-        <div>
-          <label className="block text-xs font-bold uppercase text-gray-400 mb-1">Pilot a seguir *</label>
-          <select
-            value={selectedDriverId}
-            onChange={(e) => setSelectedDriverId(e.target.value === "" ? "" : Number(e.target.value))}
-            className="w-full rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 text-sm text-white font-bold focus:border-yellow-400 focus:outline-none"
-          >
-            {drivers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.label}
-              </option>
-            ))}
-          </select>
+        {/* Selector múltiple de pilots amb detecció automàtica VelociCAT */}
+        <div className="rounded-xl border border-gray-800 bg-gray-900/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-xs font-black uppercase text-gray-300">
+                Pilots a rastrejar *{" "}
+                <span className="text-yellow-400">({selectedDriverIds.length} seleccionats)</span>
+              </label>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Marca els pilots que competeixen o detecta&apos;ls automàticament des de PDE-Racing.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {inputMode === "pde" && (
+                <button
+                  type="button"
+                  disabled={detectingVelocicat}
+                  onClick={() => void detectVelocicatDrivers()}
+                  className="rounded-lg bg-yellow-400/15 border border-yellow-400/60 px-3 py-1.5 text-[11px] font-black uppercase text-yellow-300 transition hover:bg-yellow-400 hover:text-gray-950 disabled:opacity-50"
+                >
+                  {detectingVelocicat ? "Detectant..." : "✨ Detectar pilots de VelociCAT"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedDriverIds(drivers.map((d) => d.id))}
+                className="rounded-lg bg-gray-800 px-2.5 py-1.5 text-[11px] font-bold uppercase text-gray-300 hover:bg-gray-700 hover:text-white transition"
+              >
+                Tots
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDriverIds([])}
+                className="rounded-lg bg-gray-800 px-2.5 py-1.5 text-[11px] font-bold uppercase text-gray-400 hover:bg-gray-700 hover:text-white transition"
+              >
+                Cap
+              </button>
+            </div>
+          </div>
+
+          {drivers.length === 0 ? (
+            <p className="text-xs text-gray-400">Encara no hi ha pilots donats d&apos;alta a la pestanya Pilots.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1">
+              {drivers.map((d) => {
+                const checked = selectedDriverIds.includes(d.id);
+                const wasDetected = autoDetectedDriverIds.includes(d.id);
+                return (
+                  <label
+                    key={d.id}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-bold cursor-pointer select-none transition ${
+                      checked
+                        ? "border-yellow-400/70 bg-yellow-400/10 text-white"
+                        : "border-gray-800 bg-gray-950/70 text-gray-400 hover:border-gray-700 hover:text-gray-200"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleDriverSelection(d.id)}
+                        className="h-3.5 w-3.5 rounded accent-yellow-400 cursor-pointer shrink-0"
+                      />
+                      <span className="truncate">{d.label}</span>
+                    </span>
+                    {wasDetected && (
+                      <span className="shrink-0 rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-300">
+                        Detectat
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+
+          {autoDetectedUnmatched.length > 0 && (
+            <p className="rounded-lg border border-yellow-400/30 bg-yellow-400/10 px-3 py-2 text-[11px] text-yellow-200">
+              ℹ️ També s&apos;han trobat inscrits com a VelociCAT a PDE-Racing:{" "}
+              <b>{autoDetectedUnmatched.map((e) => e.pilotName).join(", ")}</b> (afegeix-los a la pestanya Pilots si vols rastrejar-los).
+            </p>
+          )}
         </div>
       </div>
 
-      {/* SECTOR D'ENTRADA DE FONT: URL O TEXT */}
+      {/* SECTOR D'ENTRADA DE FONT: PDE-RACING, URL O TEXT */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setInputMode("pde")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition ${inputMode === "pde"
+              ? "bg-yellow-400 text-gray-950 shadow"
+              : "bg-gray-800 text-gray-400 hover:text-white"
+              }`}
+          >
+            🏁 PDE-Racing (Directe)
+          </button>
           <button
             type="button"
             onClick={() => setInputMode("url")}
@@ -3437,7 +3800,7 @@ function LiveSyncStation({
               : "bg-gray-800 text-gray-400 hover:text-white"
               }`}
           >
-            🌐 URL Oficial de Temps
+            🌐 Altra URL Oficial
           </button>
           <button
             type="button"
@@ -3447,16 +3810,84 @@ function LiveSyncStation({
               : "bg-gray-800 text-gray-400 hover:text-white"
               }`}
           >
-            📋 Enganxar taula/text de la web (Pla B)
+            📋 Enganxar taula/text (Pla B)
           </button>
         </div>
 
-        {inputMode === "url" ? (
+        {inputMode === "pde" ? (
+          <div className="rounded-xl border border-gray-800 bg-gray-900/90 p-4 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold uppercase text-gray-400">
+                    Prova publicada a PDE-Racing
+                  </label>
+                  <button
+                    type="button"
+                    disabled={pdeLoadingCatalog}
+                    onClick={() => void loadPdeCatalog()}
+                    className="text-[11px] font-black uppercase text-yellow-400 hover:underline disabled:opacity-50"
+                  >
+                    {pdeLoadingCatalog ? "Carregant..." : "↻ Actualitzar llista"}
+                  </button>
+                </div>
+                <select
+                  value={pdeEventId}
+                  onChange={(e) => {
+                    const nextId = e.target.value === "" ? "" : Number(e.target.value);
+                    setPdeEventId(nextId);
+                    setPdeCategoryMode("auto");
+                    setAutoDetectedDriverIds([]);
+                    setAutoDetectedUnmatched([]);
+                    if (nextId !== "") void loadPdeEventMeta(nextId);
+                  }}
+                  className="w-full rounded-lg bg-gray-950 border border-gray-700 px-3 py-2 text-xs font-bold text-white focus:border-yellow-400 focus:outline-none"
+                >
+                  <option value="">
+                    {pdeLoadingCatalog
+                      ? "Carregant proves de pde-racing.com..."
+                      : "Detecció automàtica segons el rally seleccionat"}
+                  </option>
+                  {pdeCatalog.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.isFeatured ? "🔴 [EN CURS / DESTACADA] " : ""}
+                      {ev.date ? `${ev.date} · ` : ""}
+                      {ev.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-gray-400 mb-1">
+                  Categoria / Trofeu a extreure (prioritària)
+                </label>
+                <select
+                  value={pdeCategoryMode}
+                  onChange={(e) => setPdeCategoryMode(e.target.value)}
+                  className="w-full rounded-lg bg-gray-950 border border-gray-700 px-3 py-2 text-xs font-bold text-white focus:border-yellow-400 focus:outline-none"
+                >
+                  <option value="auto">✨ Detecció automàtica del pilot (Promoció / Junior / Classe)</option>
+                  <option value="class">Classe oficial (Cls)</option>
+                  <option value="group">Grup oficial (Grp)</option>
+                  {pdeTrophies.map((t) => (
+                    <option key={t.id} value={String(t.id)}>
+                      🏆 {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-400">
+              Connecta directament als endpoints interns de <code>pde-racing.com</code> (<code>p1.php</code>, <code>general.php</code> i <code>resultats.php</code>) per obtenir tots els trams cronometrats i la classificació final de categoria sense dependre del carregador JavaScript de <code>home.php</code>.
+            </p>
+          </div>
+        ) : inputMode === "url" ? (
           <div className="space-y-1">
             <div className="flex gap-2">
               <input
                 type="url"
-                placeholder="https://fotomotor.es/... o https://tiemposonline.es/..."
+                placeholder="https://www.pde-racing.com/home.php# · Fotomotor · TiemposOnline..."
                 value={timingUrl}
                 onChange={(e) => setTimingUrl(e.target.value)}
                 className="flex-1 rounded-lg bg-gray-900 border border-gray-700 px-4 py-2.5 text-sm text-white focus:border-yellow-400 focus:outline-none"
@@ -3493,7 +3924,7 @@ function LiveSyncStation({
               )}
             </div>
             <p className="text-[11px] text-gray-400">
-              Introdueix l'enllaç directe a la pàgina de temps o classificació del rally.
+              També admet <code>https://www.pde-racing.com/home.php#</code> o enllaços directes de Fotomotor / TiemposOnline.
             </p>
           </div>
         ) : (
@@ -3558,11 +3989,18 @@ function LiveSyncStation({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3">
             <div>
               <h3 className="text-lg font-black uppercase text-white">
-                Trams detectats ({detectedStages.length})
+                Trams i resultats detectats ({detectedStages.length})
               </h3>
-              <p className="text-xs text-gray-400">
-                Selecciona els trams que vols publicar al Rally LIVE
-              </p>
+              {pdeDetectedInfo ? (
+                <p className="text-xs text-gray-300 mt-0.5">
+                  <b className="text-yellow-400">{pdeDetectedInfo.eventTitle}</b>
+                  {pdeDetectedInfo.dateText ? ` · ${pdeDetectedInfo.dateText}` : ""}
+                </p>
+              ) : (
+                <p className="text-xs text-gray-400">
+                  Selecciona els trams i el resultat final que vols publicar al Rally LIVE
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -3585,31 +4023,65 @@ function LiveSyncStation({
             </div>
           </div>
 
-          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
             {detectedStages.map((st, idx) => {
-              const alreadyExists = liveRows.some((r) => matchesLiveStage(r, st.stage));
+              const selKey = getStageSelectionKey(st);
+              const alreadyExists = liveRows.some((r) => matchesLiveStage(r, st));
+              const isFinal = st.entry_type === "final" || /final|provisional/i.test(String(st.stage || ""));
+              const isPodium =
+                (!st.status || st.status === "finished") &&
+                (st.category_position === 1 || st.category_position === 2 || st.category_position === 3);
 
               return (
                 <div
-                  key={st.stage + idx}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-950 p-3 border border-gray-800/80 hover:border-gray-700 transition"
+                  key={selKey + idx}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 border transition ${
+                    isFinal
+                      ? "bg-gradient-to-r from-red-950/90 via-gray-950 to-gray-950 border-yellow-400/70"
+                      : "bg-gray-950 border-gray-800/80 hover:border-gray-700"
+                  }`}
                 >
                   <label className="flex items-center gap-3 cursor-pointer select-none">
                     <input
                       type="checkbox"
-                      checked={selectedStages[st.stage] !== false}
+                      checked={selectedStages[selKey] !== false}
                       onChange={(e) =>
-                        setSelectedStages({ ...selectedStages, [st.stage]: e.target.checked })
+                        setSelectedStages({ ...selectedStages, [selKey]: e.target.checked })
                       }
                       className="h-4 w-4 rounded accent-yellow-400 cursor-pointer"
                     />
                     <div>
-                      <b className="text-sm text-yellow-400">{st.stage}</b>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {st.driverName && (
+                          <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-black text-white">
+                            {st.driverName}
+                          </span>
+                        )}
+                        <b className={`text-sm ${isFinal ? "text-yellow-300 uppercase" : "text-yellow-400"}`}>
+                          {isFinal ? `🏁 ${st.stage}` : st.stage}
+                        </b>
+                        {isPodium && <LaurelBadge position={st.category_position} size="xs" />}
+                        {!isPodium && st.category_position != null && (
+                          <span className="rounded bg-gray-800 px-2 py-0.5 text-xs font-black text-gray-200">
+                            P{st.category_position}
+                          </span>
+                        )}
+                        {isFinal && st.status && st.status !== "finished" && (
+                          <span className="rounded bg-red-600 px-2 py-0.5 text-xs font-black uppercase text-white">
+                            {String(st.status).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-300 mt-0.5">
-                        {st.time && <span>⏱️ <b>{st.time}</b></span>}
-                        {st.gap && <span>Dif: <b>{st.gap}</b></span>}
-                        {st.position && <span>Posició: <b>P{st.position}</b></span>}
-                        {st.category_position && <span>Cat: <b>P{st.category_position}</b></span>}
+                        {st.time && (
+                          <span className={isFinal ? "text-gray-400" : "text-white"}>
+                            ⏱️ <b>{st.time}</b>
+                          </span>
+                        )}
+                        {st.gap && <span className="text-gray-400">Dif: <b>{st.gap}</b></span>}
+                        {st.category_name && (
+                          <span className="text-gray-400">· {st.category_name}</span>
+                        )}
                       </div>
                     </div>
                   </label>
@@ -3617,11 +4089,11 @@ function LiveSyncStation({
                   <div className="flex items-center gap-2">
                     {alreadyExists ? (
                       <span className="rounded bg-gray-800 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-300">
-                        Ja al Live (s'actualitzarà)
+                        Ja al Live (s&apos;actualitzarà)
                       </span>
                     ) : (
                       <span className="rounded bg-green-900/60 border border-green-700 px-2 py-0.5 text-[10px] font-bold uppercase text-green-300">
-                        Nou tram
+                        {isFinal ? "Resultat final" : "Nou tram"}
                       </span>
                     )}
                   </div>
@@ -3746,19 +4218,10 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           >
             {row.published ? "Publicat" : "Ocult"}
           </span>
-          {bestPos === 1 && (
-            <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800">
-              🥇 Corona Or
-            </span>
-          )}
-          {bestPos === 2 && (
-            <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] font-black uppercase text-slate-700">
-              🥈 Corona Plata
-            </span>
-          )}
-          {bestPos === 3 && (
-            <span className="rounded bg-orange-100 px-2 py-0.5 text-[10px] font-black uppercase text-orange-800">
-              🥉 Corona Bronze
+          {bestPos != null && (
+            <span className="inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-[10px] font-black uppercase text-gray-900">
+              <LaurelBadge position={bestPos} size="xs" className="!h-4" />
+              {bestPos === 1 ? "1r" : bestPos === 2 ? "2n" : "3r"}
             </span>
           )}
         </div>
@@ -3775,7 +4238,6 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
               · 🧭 Copilot: <b>{cp.label}</b>
             </span>
           ) : null}
-          {row.category ? ` · Categoria: ${row.category}` : ""}
         </p>
 
         <div className="flex items-center gap-3 text-xs font-bold">
@@ -3787,9 +4249,10 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
                 : row.status === "dns"
                   ? "DNS"
                   : row.category_position
-                    ? `P${row.category_position} Cat.`
-                    : "Classificat"}
-            {row.overall_position ? ` (P${row.overall_position} General)` : ""}
+                    ? `P${row.category_position}`
+                    : row.overall_position
+                      ? `P${row.overall_position}`
+                      : "Classificat"}
           </span>
           {(row.time || row.gap) && (
             <span className="text-gray-500 font-mono">
@@ -3823,11 +4286,19 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
           )}
         </div>
 
-        <p className="text-xs text-gray-600 mt-1 font-medium">
-          {ev?.label || "Rally"} · 👤 <b>{dr?.label || "Pilot"}</b>
-          {row.position ? ` · P${row.position} General` : ""}
-          {row.category_position ? ` · P${row.category_position} Cat.` : ""}
-          {row.gap ? ` (${row.gap})` : ""}
+        <p className="text-xs text-gray-600 mt-1 font-medium flex flex-wrap items-center gap-1.5">
+          <span>
+            {ev?.label || "Rally"} · 👤 <b>{dr?.label || "Pilot"}</b>
+          </span>
+          {row.category_position != null ? (
+            <span className="inline-flex items-center gap-1 font-black text-red-700">
+              · <LaurelBadge position={row.category_position} size="xs" className="!h-4" />
+              P{row.category_position}
+            </span>
+          ) : row.position != null ? (
+            <span>· P{row.position}</span>
+          ) : null}
+          {row.gap ? <span>({row.gap})</span> : null}
         </p>
         {row.message && <p className="text-xs text-gray-700 mt-1.5 italic bg-gray-50 p-2 rounded border">{row.message}</p>}
       </div>
@@ -3963,21 +4434,21 @@ function CmsEditor({
       ["driver_id", "Pilot", "relation-driver"],
       ["copilot_id", "Copilot (si aplica)", "relation-copilot"],
       ["category", "Categoria de participació", "input"],
-      ["overall_position", "Posició a la classificació general", "number"],
-      ["category_position", "Posició dins la categoria", "number"],
+      ["category_position", "Posició dins la categoria (prioritària)", "number"],
+      ["overall_position", "Posició general (opcional)", "number"],
       ["status", "Estat del resultat", "status"],
       ["time", "Temps total", "input"],
-      ["gap", "Diferència respecte al líder", "input"],
+      ["gap", "Diferència respecte al líder de categoria", "input"],
       ["summary", "Resum o comentari del resultat", "area"],
     ],
     live: [
       ["event_id", "Rally", "relation-event"],
       ["driver_id", "Pilot", "relation-driver"],
-      ["stage", "Tram", "input"],
-      ["position", "Posició general", "number"],
-      ["category_position", "Posició a la categoria", "number"],
+      ["stage", "Tram (o Classificació Final)", "input"],
+      ["category_position", "Posició dins la categoria (prioritària)", "number"],
+      ["position", "Posició general (opcional)", "number"],
       ["time", "Temps", "input"],
-      ["gap", "Diferència de temps", "input"],
+      ["gap", "Diferència respecte al líder de categoria", "input"],
       ["message", "Missatge o comentari", "area"],
     ],
   };

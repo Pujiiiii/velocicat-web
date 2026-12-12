@@ -1,17 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../utils/supabase";
+import {
+  detectPdeRacingVelocicatDrivers,
+  extractPdeRacingMultiDriverTimes,
+  fetchPdeRacingCatalog,
+  fetchPdeRacingEventMeta,
+  isPdeRacingUrl,
+  matchBestPdeCatalogEvent,
+  parsePdeRacingUrl,
+} from "../../../utils/pdeRacing";
 
 export const maxDuration = 30; // 30s timeout per a peticions externes
 
 export type ExtractedStage = {
+  driverId?: number | null;
+  driverName?: string;
   stage: string;
   time: string | null;
   gap: string | null;
   position: number | null;
   category_position: number | null;
+  category_name?: string | null;
+  entry_type?: "stage" | "final";
   message: string | null;
   status: "finished" | "dnf" | "dsq" | "dns";
 };
+
+type TargetDriver = {
+  id?: number | null;
+  name: string;
+};
+
+async function verifyAdminRequest(req: NextRequest): Promise<NextResponse | null> {
+  const authHeader = req.headers.get("authorization");
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  if (!token) {
+    return NextResponse.json({ error: "Sessió no vàlida o no autenticada." }, { status: 401 });
+  }
+
+  const {
+    data: { user },
+    error: authErr,
+  } = await supabase.auth.getUser(token);
+  if (authErr || !user || user.app_metadata?.role !== "admin") {
+    return NextResponse.json({ error: "Accés restringit només a administradors." }, { status: 403 });
+  }
+  return null;
+}
 
 // Bloqueja adreces locals o privades per evitar SSRF
 function isBlockedHost(hostname: string): boolean {
@@ -43,6 +78,14 @@ function isBlockedHost(hostname: string): boolean {
     return true;
   }
   return false;
+}
+
+function formatOrdinalCa(pos: number): string {
+  if (pos === 1) return "1r";
+  if (pos === 2) return "2n";
+  if (pos === 3) return "3r";
+  if (pos === 4) return "4t";
+  return `${pos}è`;
 }
 
 // Normalitza temps amb cometes típiques de cronometratge (ex: 06'14'2 o 06'14"2 -> 06:14.2)
@@ -79,77 +122,110 @@ function htmlToStructuredText(html: string): string {
     .trim();
 }
 
-// Parser Heurístic Autònom (Sense necessitat d'IA)
+// Parser Heurístic Autònom (sense necessitat d'IA, només per nom de pilot)
 function heuristicRallyExtractor(
   text: string,
-  driverName?: string,
-  driverNumber?: string | number
+  driver: TargetDriver,
+  rallyName?: string
 ): ExtractedStage[] {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   const stages: ExtractedStage[] = [];
 
   const stageHeaderRegex = /(?:TC|SS|Tram|Tramo|PE|Manga|Pujada|Subida)\s*[-:]?\s*([0-9A-Za-z]+)(?:[^\n\r|#]*)/i;
+  const finalHeaderRegex = /(?:Classificaci[oó]\s*(?:Final|Provisional|General)|Clasificaci[oó]n\s*(?:Final|Provisional|General)|Resultats?\s*Finals?)/i;
   const timeRegex = /\b(\d{1,2}[:'’]\d{2}(?:[.,'”]\d{1,3})?)\b/;
   const gapRegex = /(\+\s*\d+[:'’\d.,]+|\+0[.,0]*|\bLíder\b|\bLeader\b)/i;
-  const dnfRegex = /\b(DNF|Abandono|Retirat|Averia|Salida|DSQ|DNS)\b/i;
+  const dnfRegex = /\b(DNF|Abandono|Retirat|Averia|Salida|DSQ|Desqualificat|DNS)\b/i;
 
-  // Paraules clau del nom per cercar (ex: "Laura", "Banus")
-  const nameParts = driverName
-    ? driverName
+  const normalizeName = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+  const nameParts = driver.name
+    ? normalizeName(driver.name)
         .split(/\s+/)
         .map((p) => p.trim())
         .filter((p) => p.length > 2)
     : [];
 
-  const numberStr = driverNumber != null ? String(driverNumber).trim() : "";
+  if (nameParts.length === 0) return [];
 
   let currentStage = "TC1";
+  let currentEntryType: "stage" | "final" = "stage";
   const seenStages = new Set<string>();
+  const cleanRallyLabel = rallyName ? rallyName.split("·")[0].trim() : "";
 
   for (const line of lines) {
-    // Comprovar si la línia és una capçalera de tram
-    const stageMatch = line.match(stageHeaderRegex);
-    if (stageMatch) {
-      const detected = stageMatch[0].trim().replace(/\s+/g, " ");
-      if (detected.length < 40) {
-        currentStage = detected;
+    const normLine = normalizeName(line);
+
+    if (finalHeaderRegex.test(line) && line.length < 90) {
+      currentStage = /provisional/i.test(line) ? "Classificació Provisional" : "Classificació Final";
+      currentEntryType = "final";
+    } else {
+      const stageMatch = line.match(stageHeaderRegex);
+      if (stageMatch) {
+        const detected = stageMatch[0].trim().replace(/\s+/g, " ");
+        if (detected.length < 40) {
+          currentStage = detected;
+          currentEntryType = "stage";
+        }
       }
     }
 
-    // Comprovar si aquesta fila conté el pilot o el dorsal
-    let matchesDriver = false;
-    if (nameParts.length > 0) {
-      matchesDriver = nameParts.some((part) => new RegExp(`\\b${part}\\b`, "i").test(line));
-    }
-    if (!matchesDriver && numberStr) {
-      matchesDriver =
-        new RegExp(`(?:^|[|\\s#])${numberStr}(?:[|\\s]|$)`).test(line) ||
-        line.includes(`| ${numberStr} |`) ||
-        line.includes(` #${numberStr} `);
-    }
+    const allMatch = nameParts.every((part) => new RegExp(`\\b${part}\\b`, "i").test(normLine));
+    const surname = nameParts[nameParts.length - 1];
+    const matchesDriver =
+      allMatch || (surname.length >= 4 && new RegExp(`\\b${surname}\\b`, "i").test(normLine));
 
     if (matchesDriver) {
-      // Evitem duplicar el mateix tram
       const stageKey = currentStage.toUpperCase();
       if (seenStages.has(stageKey)) continue;
       seenStages.add(stageKey);
 
       const tMatch = line.match(timeRegex);
       const gMatch = line.match(gapRegex);
-      const isDnf = dnfRegex.test(line);
+      const isDsq = /\b(DSQ|Desqualificat|Excl[oò]s)\b/i.test(line);
+      const isDns = /\b(DNS|No pren la sortida)\b/i.test(line);
+      const isDnf = !isDsq && !isDns && dnfRegex.test(line);
 
-      // Cerca de posició (ex: "P2" o la primera columna numèrica)
+      const catExplicit = line.match(/(?:Cat(?:egoria)?\.?|Cls\.?|Classe|Clase)\s*[:#-]?\s*P?(\d{1,2})\b/i);
       const pMatch = line.match(/(?:^|[|\s])(?:P|Pos\.?|#)?\s*(\d{1,3})(?:[|\s]|$)/i);
-      const position = pMatch ? parseInt(pMatch[1], 10) : null;
+      const parsedPos = pMatch ? parseInt(pMatch[1], 10) : null;
+      const categoryPos = catExplicit
+        ? parseInt(catExplicit[1], 10)
+        : parsedPos && parsedPos < 100
+          ? parsedPos
+          : null;
+
+      const status: "finished" | "dnf" | "dsq" | "dns" = isDsq
+        ? "dsq"
+        : isDns
+          ? "dns"
+          : isDnf
+            ? "dnf"
+            : "finished";
 
       stages.push({
+        driverId: driver.id ?? null,
+        driverName: driver.name,
         stage: currentStage,
         time: tMatch ? normalizeStageTime(tMatch[1]) : null,
         gap: gMatch ? gMatch[1].replace(/\s+/g, "") : null,
-        position: position && position < 200 ? position : null,
-        category_position: null,
-        message: isDnf ? "DNF - Incidència en tram" : position ? `Tram finalitzat en P${position}` : "Temps registrat",
-        status: isDnf ? "dnf" : "finished",
+        position: null,
+        category_position: status === "finished" ? categoryPos : null,
+        category_name: null,
+        entry_type: currentEntryType,
+        message:
+          status !== "finished"
+            ? `${status.toUpperCase()} — Incidència`
+            : categoryPos
+              ? currentEntryType === "final"
+                ? `${formatOrdinalCa(categoryPos)}${cleanRallyLabel ? ` · ${cleanRallyLabel}` : ""}`
+                : `${formatOrdinalCa(categoryPos)} al tram`
+              : "Temps registrat",
+        status,
       });
     }
   }
@@ -157,39 +233,65 @@ function heuristicRallyExtractor(
   return stages;
 }
 
-// Extractor amb IA (Gemini Flash)
+// Extractor amb IA (Gemini Flash) per a un o diversos pilots
 async function aiRallyExtractor(
   apiKey: string,
   modelName: string,
   rawText: string,
-  driverName?: string,
-  driverNumber?: string | number,
+  drivers: TargetDriver[],
   rallyName?: string
 ): Promise<ExtractedStage[] | null> {
+  const driversListText = drivers
+    .map((d, idx) => `${idx + 1}. "${d.name}" (driverId: ${d.id ?? "null"})`)
+    .join("\n");
+
   const prompt = `Ets un assistent especialitzat en dades de cronometratge de rallys.
 Tens a continuació el text net o taules HTML d'una pàgina oficial de temps en directe d'un rally.
 
-Pilot a cercar: "${driverName || "VelociCAT"}"
-Dorsal: "${driverNumber || ""}"
+Pilots a cercar (cerca TOTS els que apareguin pel seu nom):
+${driversListText}
+
 Rally: "${rallyName || ""}"
 
-Extreu TOTS els trams cronometrats (TC1, TC2, TC3, Manga 1, etc.) on aparegui aquest pilot o dorsal.
-Retorna EXCLUSIVAMENT un array JSON vàlid amb aquesta estructura exacte, sense cap text ni bloc markdown al voltant:
+OBJECTIU CRÍTIC:
+1. Per a CADA pilot trobat, extreu TOTS els trams cronometrats individuals (TC1, TC2, TC3, Manga 1, etc.) amb "entry_type": "stage", temps de tram i posició dins la seva categoria/classe/trofeu.
+2. Extreu TAMBÉ la classificació final o provisional acumulada com un element addicional amb "stage": "Classificació Final" (o "Classificació Provisional") i "entry_type": "final".
+3. MOLT IMPORTANT: La posició que ens importa és SEMPRE la de la categoria/classe/trofeu ("category_position"), NO la general scratch. Omple "category_position" i deixa "position" a null. No escriguis "de categoria" al missatge.
+
+Retorna EXCLUSIVAMENT un array JSON vàlid amb aquesta estructura exacta, sense cap text ni bloc markdown al voltant:
 [
   {
+    "driverId": 12,
+    "driverName": "Eric Banús",
     "stage": "TC1",
+    "entry_type": "stage",
     "time": "06:14.2",
     "gap": "+4.1s",
-    "position": 12,
-    "category_position": 2,
-    "message": "Bon ritme",
+    "position": null,
+    "category_position": 1,
+    "category_name": "Campionat de Catalunya Promoció",
+    "message": "1r al tram",
+    "status": "finished"
+  },
+  {
+    "driverId": 12,
+    "driverName": "Eric Banús",
+    "stage": "Classificació Final",
+    "entry_type": "final",
+    "time": "49:58.2",
+    "gap": "Líder",
+    "position": null,
+    "category_position": 1,
+    "category_name": "Campionat de Catalunya Promoció",
+    "message": "1r · RallySprint RACC",
     "status": "finished"
   }
 ]
 
 Regles:
 - "status" només pot ser: "finished", "dnf", "dsq", "dns".
-- "position" i "category_position" han de ser números enters o null.
+- "entry_type" només pot ser: "stage" o "final".
+- "category_position" i "position" han de ser números enters o null.
 - "time" i "gap" han de ser strings o null.
 - Si no trobes cap temps, retorna [].
 
@@ -198,7 +300,7 @@ ${rawText.slice(0, 40000)}
 `;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 14000);
+  const timeoutId = setTimeout(() => controller.abort(), 16000);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
@@ -233,15 +335,37 @@ ${rawText.slice(0, 40000)}
 
     const parsed = JSON.parse(textToParse);
     if (Array.isArray(parsed)) {
-      return parsed.map((item: any) => ({
-        stage: String(item.stage || "TC"),
-        time: item.time ? String(item.time) : null,
-        gap: item.gap ? String(item.gap) : null,
-        position: Number.isInteger(item.position) ? item.position : null,
-        category_position: Number.isInteger(item.category_position) ? item.category_position : null,
-        message: item.message ? String(item.message) : null,
-        status: ["finished", "dnf", "dsq", "dns"].includes(item.status) ? item.status : "finished",
-      }));
+      return parsed.map((item: Record<string, unknown>) => {
+        const catPos = Number.isInteger(item.category_position) ? Number(item.category_position) : null;
+        const genPos = Number.isInteger(item.position) ? Number(item.position) : null;
+        const matchedDriver =
+          drivers.find((d) => d.id != null && Number(item.driverId) === Number(d.id)) ||
+          drivers.find(
+            (d) =>
+              typeof item.driverName === "string" &&
+              d.name.toLowerCase() === item.driverName.toLowerCase()
+          ) ||
+          (drivers.length === 1 ? drivers[0] : undefined);
+
+        return {
+          driverId: matchedDriver?.id ?? (Number.isInteger(item.driverId) ? Number(item.driverId) : null),
+          driverName: matchedDriver?.name || (item.driverName ? String(item.driverName) : undefined),
+          stage: String(item.stage || "TC"),
+          time: item.time ? String(item.time) : null,
+          gap: item.gap ? String(item.gap) : null,
+          position: catPos != null ? null : genPos,
+          category_position: catPos ?? genPos,
+          category_name: item.category_name ? String(item.category_name) : null,
+          entry_type:
+            item.entry_type === "final" || /final|provisional/i.test(String(item.stage || ""))
+              ? "final"
+              : "stage",
+          message: item.message ? String(item.message) : null,
+          status: ["finished", "dnf", "dsq", "dns"].includes(String(item.status))
+            ? (String(item.status) as "finished" | "dnf" | "dsq" | "dns")
+            : "finished",
+        };
+      });
     }
   } catch (err) {
     clearTimeout(timeoutId);
@@ -251,30 +375,215 @@ ${rawText.slice(0, 40000)}
   return null;
 }
 
+/**
+ * GET /api/extract-rally-times?provider=pde-racing[&eventId=1696][&action=detect]
+ * - Sense eventId: retorna el catàleg de rallys recents de PDE-Racing + metadata de la prova destacada.
+ * - Amb eventId: retorna metadata (categories/trams) de la prova.
+ * - Amb action=detect&eventId=1696: detecta automàticament tots els pilots de VelociCAT inscrits o classificats a la prova.
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const authError = await verifyAdminRequest(req);
+    if (authError) return authError;
+
+    const provider = req.nextUrl.searchParams.get("provider");
+    if (provider !== "pde-racing") {
+      return NextResponse.json({ error: "Proveïdor no suportat." }, { status: 400 });
+    }
+
+    const action = req.nextUrl.searchParams.get("action");
+    const eventIdParam = req.nextUrl.searchParams.get("eventId");
+    const requestedEventId = eventIdParam ? Number.parseInt(eventIdParam, 10) : null;
+
+    if (action === "detect") {
+      let targetEventId =
+        requestedEventId && Number.isInteger(requestedEventId) && requestedEventId > 0
+          ? requestedEventId
+          : null;
+
+      if (!targetEventId) {
+        const catalog = await fetchPdeRacingCatalog();
+        targetEventId = catalog.featuredEventId || catalog.events[0]?.id || null;
+      }
+
+      if (!targetEventId) {
+        return NextResponse.json(
+          { error: "No s'ha trobat cap prova activa a PDE-Racing per detectar pilots." },
+          { status: 404 }
+        );
+      }
+
+      const { data: dbDrivers } = await supabase.from("drivers").select("id,name");
+      const knownDrivers = (dbDrivers || []).map((d: { id: number; name: string }) => ({
+        id: Number(d.id),
+        name: String(d.name || ""),
+      }));
+
+      const [detection, eventMeta] = await Promise.all([
+        detectPdeRacingVelocicatDrivers(targetEventId, knownDrivers),
+        fetchPdeRacingEventMeta(targetEventId).catch(() => null),
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        provider: "pde-racing",
+        ...detection,
+        eventMeta,
+      });
+    }
+
+    if (requestedEventId && Number.isInteger(requestedEventId) && requestedEventId > 0) {
+      const meta = await fetchPdeRacingEventMeta(requestedEventId);
+      return NextResponse.json({
+        success: true,
+        provider: "pde-racing",
+        eventMeta: meta,
+      });
+    }
+
+    const catalog = await fetchPdeRacingCatalog();
+    const initialId = catalog.featuredEventId || catalog.events[0]?.id || null;
+    const eventMeta = initialId ? await fetchPdeRacingEventMeta(initialId).catch(() => null) : null;
+
+    return NextResponse.json({
+      success: true,
+      provider: "pde-racing",
+      featuredEventId: catalog.featuredEventId,
+      events: catalog.events,
+      eventMeta,
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Error consultant PDE-Racing.";
+    return NextResponse.json({ error: msg }, { status: 502 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
-    // 1. Verificació d'autenticació admin
-    const authHeader = req.headers.get("authorization");
-    const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-    if (!token) {
-      return NextResponse.json({ error: "Sessió no vàlida o no autenticada." }, { status: 401 });
-    }
-
-    const {
-      data: { user },
-      error: authErr,
-    } = await supabase.auth.getUser(token);
-    if (authErr || !user || user.app_metadata?.role !== "admin") {
-      return NextResponse.json({ error: "Accés restringit només a administradors." }, { status: 403 });
-    }
+    const authError = await verifyAdminRequest(req);
+    if (authError) return authError;
 
     const body = await req.json();
-    const { url, rawText, driverName, driverNumber, rallyName } = body;
+    const {
+      url,
+      rawText,
+      driverName,
+      drivers: rawDrivers,
+      rallyName,
+      pdeEventId,
+      pdeCategoryMode,
+    } = body;
+
+    // Normalitzem la llista de pilots a rastrejar (suporta selecció múltiple o un sol pilot)
+    const targetDrivers: TargetDriver[] = [];
+    if (Array.isArray(rawDrivers) && rawDrivers.length > 0) {
+      for (const item of rawDrivers) {
+        if (item && typeof item.name === "string" && item.name.trim()) {
+          targetDrivers.push({
+            id: item.id != null && Number.isInteger(Number(item.id)) ? Number(item.id) : null,
+            name: item.name.trim(),
+          });
+        }
+      }
+    } else if (typeof driverName === "string" && driverName.trim()) {
+      targetDrivers.push({ id: null, name: driverName.trim() });
+    }
+
+    if (targetDrivers.length === 0) {
+      return NextResponse.json(
+        { error: "Selecciona com a mínim un pilot per rastrejar els temps." },
+        { status: 400 }
+      );
+    }
+
+    // 1B. VIA NATIVA PDE-RACING (funciona amb https://www.pde-racing.com/home.php# o qualsevol enllaç intern)
+    const hasPdeUrl = typeof url === "string" && url.trim() !== "" && isPdeRacingUrl(url);
+    const numericPdeEventId =
+      pdeEventId != null && Number.isInteger(Number(pdeEventId)) && Number(pdeEventId) > 0
+        ? Number(pdeEventId)
+        : null;
+
+    if (hasPdeUrl || numericPdeEventId) {
+      try {
+        const parsedUrl = hasPdeUrl
+          ? parsePdeRacingUrl(url)
+          : { eventId: null, trophyId: null, stageNum: null };
+
+        let resolvedEventId = numericPdeEventId || parsedUrl.eventId;
+        let catalogEvents: Awaited<ReturnType<typeof fetchPdeRacingCatalog>>["events"] | undefined;
+
+        if (!resolvedEventId) {
+          const catalog = await fetchPdeRacingCatalog();
+          catalogEvents = catalog.events;
+          const best = matchBestPdeCatalogEvent(catalog.events, catalog.featuredEventId, rallyName);
+          if (!best) {
+            return NextResponse.json(
+              { error: "No s'ha trobat cap rally disponible a PDE-Racing en aquest moment." },
+              { status: 404 }
+            );
+          }
+          resolvedEventId = best.id;
+        }
+
+        const resolvedCategoryMode =
+          typeof pdeCategoryMode === "string" && pdeCategoryMode.trim() !== ""
+            ? pdeCategoryMode.trim()
+            : parsedUrl.trophyId
+              ? String(parsedUrl.trophyId)
+              : "auto";
+
+        const pdeResult = await extractPdeRacingMultiDriverTimes({
+          eventId: resolvedEventId,
+          drivers: targetDrivers,
+          categoryMode: resolvedCategoryMode,
+        });
+
+        const notes = pdeResult.drivers
+          .map((d) => d.note)
+          .filter((n): n is string => Boolean(n));
+
+        return NextResponse.json({
+          success: true,
+          source: "pde-racing",
+          pageTitle: pdeResult.eventTitle,
+          totalDetected: pdeResult.stages.length,
+          stages: pdeResult.stages,
+          note: pdeResult.stages.length === 0 ? notes[0] : undefined,
+          pdeMeta: {
+            eventId: pdeResult.eventId,
+            eventTitle: pdeResult.eventTitle,
+            dateText: pdeResult.dateText,
+            championship: pdeResult.championship,
+            trophies: pdeResult.trophies,
+            drivers: pdeResult.drivers.map((d) => ({
+              driverId: d.driverId,
+              driverName: d.driverName,
+              selectedCategoryName: d.selectedCategoryName,
+              copilotName: d.copilotName,
+              carModel: d.carModel,
+              enrolledOnly: d.enrolledOnly,
+              stagesCount: d.stages.length,
+              note: d.note,
+            })),
+            catalogEvents,
+          },
+        });
+      } catch (pdeErr: unknown) {
+        const msg =
+          pdeErr instanceof Error
+            ? pdeErr.message
+            : "Error connectant amb els servidors de PDE-Racing.";
+        return NextResponse.json(
+          { error: `No s'han pogut extreure les dades de PDE-Racing: ${msg}` },
+          { status: 502 }
+        );
+      }
+    }
 
     let contentToAnalyze = "";
     let pageTitle = "";
 
-    // 2. Obtenir contingut: o bé des de la URL o bé des de rawText enganxat
+    // 2. Obtenir contingut genèric: o bé des de la URL o bé des de rawText enganxat
     if (url && typeof url === "string" && url.trim()) {
       const cleanUrl = url.trim();
       try {
@@ -298,7 +607,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               error:
-                "Has introduït la URL del teu propi web. Aquí hi has de posar l'enllaç del cronometratge oficial extern (Fotomotor, TiemposOnline, etc.).",
+                "Has introduït la URL del teu propi web. Aquí hi has de posar l'enllaç del cronometratge oficial extern (PDE-Racing, Fotomotor, TiemposOnline, etc.).",
             },
             { status: 400 }
           );
@@ -307,7 +616,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Format de URL no vàlid." }, { status: 400 });
       }
 
-      // Fetch de la web amb headers de navegador real
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
@@ -335,9 +643,9 @@ export async function POST(req: NextRequest) {
         if (titleMatch) pageTitle = titleMatch[1].trim();
 
         contentToAnalyze = htmlToStructuredText(html);
-      } catch (fetchErr: any) {
+      } catch (fetchErr: unknown) {
         clearTimeout(timeoutId);
-        if (fetchErr.name === "AbortError") {
+        if (fetchErr instanceof Error && fetchErr.name === "AbortError") {
           return NextResponse.json(
             { error: "La web de cronometratge ha trigat massa a respondre (temps d'espera esgotat)." },
             { status: 504 }
@@ -364,23 +672,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Executar extracció: primer amb Gemini IA si hi ha clau, o amb el parser heurístic
+    // 3. Executar extracció: primer amb Gemini IA si hi ha clau, o amb el parser heurístic per cada pilot
     const geminiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
     const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     let stages: ExtractedStage[] = [];
     let source: "ai" | "heuristic" = "heuristic";
 
     if (geminiKey) {
-      const aiResults = await aiRallyExtractor(geminiKey, geminiModel, contentToAnalyze, driverName, driverNumber, rallyName);
+      const aiResults = await aiRallyExtractor(
+        geminiKey,
+        geminiModel,
+        contentToAnalyze,
+        targetDrivers,
+        rallyName
+      );
       if (aiResults && aiResults.length > 0) {
         stages = aiResults;
         source = "ai";
       }
     }
 
-    // Si la IA no ha retornat res o no hi ha clau, usem el parser heurístic
     if (stages.length === 0) {
-      stages = heuristicRallyExtractor(contentToAnalyze, driverName, driverNumber);
+      stages = targetDrivers.flatMap((drv) =>
+        heuristicRallyExtractor(contentToAnalyze, drv, rallyName)
+      );
       source = "heuristic";
     }
 
@@ -391,8 +706,11 @@ export async function POST(req: NextRequest) {
       totalDetected: stages.length,
       stages,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error al servidor extract-rally-times:", err);
-    return NextResponse.json({ error: err?.message || "Error intern del servidor analitzant els temps." }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Error intern del servidor analitzant els temps." },
+      { status: 500 }
+    );
   }
 }

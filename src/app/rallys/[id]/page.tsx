@@ -67,6 +67,16 @@ export default async function Page({ params }: Props) {
   const liveRows = (allLive || []) as unknown as EventLiveUpdate[];
   const liveActive = liveRows.filter((u) => u.is_live);
   const liveArchived = liveRows.filter((u) => !u.is_live);
+
+  // Mostrem només els podis (1r, 2n i 3r), ordenats 1r -> 2n -> 3r
+  const podiumResults = ((r || []) as any[])
+    .filter(
+      (x) =>
+        (!x.status || x.status === "finished") &&
+        (x.category_position === 1 || x.category_position === 2 || x.category_position === 3)
+    )
+    .sort((a, b) => Number(a.category_position) - Number(b.category_position));
+
   const todayIso = new Date().toISOString().slice(0, 10);
   const isPastEvent =
     Boolean((e.end_date || e.start_date) && String(e.end_date || e.start_date).slice(0, 10) < todayIso) ||
@@ -138,81 +148,57 @@ export default async function Page({ params }: Props) {
             />
           </Reveal>
 
-          {/* Secció Resultats */}
+          {/* Secció Resultats destacats (només 1r, 2n i 3r amb medalla oficial) */}
           <Reveal variant="right" delay={100}>
             <div className="h-full rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
               <div className="flex items-center justify-between border-b pb-4">
                 <h2 className="text-2xl font-black uppercase italic text-gray-900">Resultats</h2>
-                {r?.length ? (
+                {podiumResults.length ? (
                   <span className="rounded-full bg-yellow-400 px-2.5 py-0.5 text-xs font-black uppercase text-red-800">
-                    {r.length} {r.length === 1 ? "pilot" : "pilots"}
+                    {podiumResults.length} {podiumResults.length === 1 ? "podi" : "podis"}
                   </span>
                 ) : null}
               </div>
 
-              {r?.length ? (
+              {podiumResults.length ? (
                 <div className="mt-5 space-y-3">
-                  {r.map((x: any, idx: number) => {
-                    const podiumPos =
-                      !x.status || x.status === "finished"
-                        ? x.category_position && x.category_position <= 3
-                          ? x.category_position
-                          : x.overall_position && x.overall_position <= 3
-                          ? x.overall_position
-                          : null
-                        : null;
-                    return (
-                      <div
-                        key={x.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 transition hover:border-gray-300"
-                      >
-                        <div>
-                          <p className="font-black text-gray-900">
+                  {podiumResults.map((x: any, idx: number) => (
+                    <div
+                      key={x.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 transition hover:border-gray-300"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <Reveal variant="crown" delay={140 + Math.min(idx, 4) * 70}>
+                          <LaurelBadge position={x.category_position} size="md" />
+                        </Reveal>
+                        <div className="min-w-0">
+                          <p className="font-black text-gray-950 text-base leading-tight">
+                            {e.name}
+                          </p>
+                          <p className="mt-0.5 text-sm font-bold text-gray-800">
                             {x.driver?.name || "VelociCAT"}
                             {x.copilot?.name ? ` / ${x.copilot.name}` : ""}
                           </p>
-                          <p className="text-xs font-bold text-gray-500">
-                            {x.rally_cars?.model || ""}
-                            {x.category ? ` · Categoria ${x.category}` : ""}
-                          </p>
-                          {x.time && (
-                            <p className="mt-1 text-xs font-mono font-bold text-gray-600">
-                              ⏱️ {x.time} {x.gap ? `· Dif: ${x.gap}` : ""}
+                          {x.rally_cars?.model && (
+                            <p className="text-xs font-semibold text-gray-500">
+                              {x.rally_cars.model}
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-2.5">
-                          {podiumPos && (
-                            <Reveal variant="crown" delay={160 + Math.min(idx, 4) * 70}>
-                              <LaurelBadge position={podiumPos} size="sm" />
-                            </Reveal>
-                          )}
-                          <div className="text-right">
-                            <span className="text-2xl font-black text-red-600">
-                              {x.status === "dnf"
-                                ? "DNF"
-                                : x.status === "dsq"
-                                ? "DSQ"
-                                : x.status === "dns"
-                                ? "DNS"
-                                : x.category_position
-                                ? `P${x.category_position}`
-                                : "Classificat"}
-                            </span>
-                            {x.overall_position && (
-                              <span className="block text-xs font-bold uppercase text-gray-500">
-                                P{x.overall_position} general
-                              </span>
-                            )}
-                          </div>
-                        </div>
                       </div>
-                    );
-                  })}
+                      {x.time && (
+                        <p className="text-xs font-mono font-bold text-gray-500 shrink-0">
+                          ⏱️ {x.time}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="mt-5 rounded-xl border-2 border-dashed border-gray-200 p-8 text-center">
-                  <p className="text-gray-500 font-bold">Els resultats oficials apareixeran un cop finalitzada la prova.</p>
+                  <p className="text-gray-500 font-bold">
+                    Els resultats destacats (podis 1r, 2n i 3r) apareixeran aquí un cop finalitzada la prova.
+                  </p>
                 </div>
               )}
             </div>
