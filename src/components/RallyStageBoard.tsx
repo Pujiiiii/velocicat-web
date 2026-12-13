@@ -34,7 +34,33 @@ function extractStageOrder(stage?: string | null): number {
   if (m) return Number.parseInt(m[1], 10);
   const leadingNum = s.match(/^(\d+)\b/);
   if (leadingNum) return Number.parseInt(leadingNum[1], 10);
-  return 9999;
+  return -1;
+}
+
+function extractCategoryAndNote(message?: string | null): {
+  categoryName: string | null;
+  cleanNote: string | null;
+} {
+  const raw = String(message || "").trim();
+  if (!raw) return { categoryName: null, cleanNote: null };
+
+  const catMatch = raw.match(/(?:^|\s*[·|]\s*)categoria\s*:\s*([^·|]+?)(?=\s*(?:[·|]|$))/i);
+  const categoryName = catMatch?.[1]?.trim() || null;
+
+  let rest = raw;
+  if (catMatch) {
+    rest = rest.replace(catMatch[0], " ").replace(/^\s*[·|]+\s*|\s*[·|]+\s*$/g, "").trim();
+  }
+
+  if (
+    !rest ||
+    rest === "Temps registrat" ||
+    /^(?:1r|2n|3r|4t|\d+è|P\d+)\s+al tram$/i.test(rest)
+  ) {
+    return { categoryName, cleanNote: null };
+  }
+
+  return { categoryName, cleanNote: rest };
 }
 
 function detectRetirementStatus(item: StageBoardItem): "dsq" | "dns" | "dnf" | null {
@@ -106,12 +132,12 @@ export default function RallyStageBoard({
     }
   }
 
-  // Ordenem els blocs: TC1 -> TC2 -> ... -> Resultats Finals
+  // Ordenem els blocs del més recent al més antic: Posició final -> TC10 -> TC9 -> ... -> TC1
   const sortedGroups = Array.from(groupMap.values()).sort((a, b) => {
-    if (a.isFinal && !b.isFinal) return 1;
-    if (!a.isFinal && b.isFinal) return -1;
-    if (a.order !== b.order) return a.order - b.order;
-    return a.title.localeCompare(b.title, "ca", { numeric: true, sensitivity: "base" });
+    if (a.isFinal && !b.isFinal) return -1;
+    if (!a.isFinal && b.isFinal) return 1;
+    if (a.order !== b.order) return b.order - a.order;
+    return b.title.localeCompare(a.title, "ca", { numeric: true, sensitivity: "base" });
   });
 
   // Ordenem els pilots dins de cada bloc: 1r -> 2n -> 3r -> ... -> retirats
@@ -132,9 +158,9 @@ export default function RallyStageBoard({
     });
   }
 
-  // Identifiquem l'últim tram cronometrat (no final) per marcar-lo subtilment si és en directe
+  // Identifiquem l'últim tram cronometrat (ara és el primer no-final, a dalt de tot)
   const nonFinalGroups = sortedGroups.filter((g) => !g.isFinal);
-  const latestTimedKey = nonFinalGroups.length > 0 ? nonFinalGroups[nonFinalGroups.length - 1].key : null;
+  const latestTimedKey = nonFinalGroups.length > 0 ? nonFinalGroups[0].key : null;
 
   return (
     <div className={compact ? "space-y-4" : "space-y-5"}>
@@ -208,6 +234,7 @@ export default function RallyStageBoard({
                 const retiredStatus = detectRetirementStatus(row);
                 const isPodium = !retiredStatus && (pos === 1 || pos === 2 || pos === 3);
                 const resolvedEventName = eventName || row.rally_events?.name || "";
+                const { categoryName, cleanNote } = extractCategoryAndNote(row.message);
 
                 return (
                   <div
@@ -257,17 +284,34 @@ export default function RallyStageBoard({
                           {row.drivers?.name || "VelociCAT"}
                         </p>
 
-                        {/* En Resultats Finals amb podi mostrem el nom de l'esdeveniment net */}
-                        {group.isFinal && isPodium && resolvedEventName ? (
-                          <p className="mt-0.5 text-xs font-bold text-yellow-300">
-                            {resolvedEventName}
-                          </p>
-                        ) : retiredStatus && row.message ? (
+                        {/* Nom de l'esdeveniment (en Posició final) + Categoria */}
+                        {((group.isFinal && resolvedEventName) || categoryName) && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            {group.isFinal && resolvedEventName && (
+                              <span className="text-xs font-bold text-yellow-300">
+                                {resolvedEventName}
+                              </span>
+                            )}
+                            {categoryName && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide ${
+                                  group.isFinal
+                                    ? "bg-white/15 text-yellow-200"
+                                    : "bg-gray-100 text-gray-700"
+                                }`}
+                              >
+                                {categoryName}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {retiredStatus && cleanNote ? (
                           <p className="mt-0.5 text-xs font-medium text-red-300">
-                            {row.message}
+                            {cleanNote}
                           </p>
-                        ) : !group.isFinal && row.message && !/^(?:1r|2n|3r|4t|\d+è|P\d+)\s+al tram$/i.test(row.message.trim()) && row.message.trim() !== "Temps registrat" ? (
-                          <p className="mt-0.5 text-xs text-gray-500">{row.message}</p>
+                        ) : !group.isFinal && cleanNote ? (
+                          <p className="mt-0.5 text-xs text-gray-500">{cleanNote}</p>
                         ) : null}
                       </div>
                     </div>

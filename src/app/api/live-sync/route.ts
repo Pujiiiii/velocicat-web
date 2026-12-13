@@ -37,6 +37,7 @@ interface SyncStagePayload {
   gap: string | null;
   position: number | null;
   category_position: number | null;
+  category_name: string | null;
   entry_type: "stage" | "final";
   message: string | null;
 }
@@ -152,6 +153,15 @@ async function runSyncForSession(
     resolvedPdeTitle = pdeResult.eventTitle;
 
     for (const st of pdeResult.stages) {
+      const baseMsg = String(st.message || "").trim();
+      const catTag = st.category_name?.trim() || "";
+      const finalMsg =
+        catTag && !/categoria\s*:/i.test(baseMsg)
+          ? baseMsg
+            ? `${baseMsg} · Categoria: ${catTag}`
+            : `Categoria: ${catTag}`
+          : baseMsg || null;
+
       stagesToUpsert.push({
         driverId: st.driverId ?? null,
         stage: st.stage,
@@ -159,8 +169,9 @@ async function runSyncForSession(
         gap: st.gap,
         position: null,
         category_position: st.category_position,
+        category_name: st.category_name || null,
         entry_type: st.entry_type,
-        message: st.message,
+        message: finalMsg,
       });
     }
   } else {

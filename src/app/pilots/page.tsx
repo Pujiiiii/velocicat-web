@@ -52,6 +52,7 @@ interface RawPodiumRow {
   id: number;
   driver_id?: number | null;
   copilot_id?: number | null;
+  category?: string | null;
   category_position?: number | null;
   status?: string | null;
   season?: number | null;
@@ -62,6 +63,7 @@ interface DriverPodium {
   id: number;
   position: 1 | 2 | 3;
   eventName: string;
+  category: string | null;
   startDate: string;
   season: number;
 }
@@ -97,7 +99,7 @@ export default async function Page() {
     supabase.from("rally_cars").select("id,model,photos"),
     supabase
       .from("rally_results")
-      .select("id,driver_id,copilot_id,category_position,status,season,rally_events(name,start_date)")
+      .select("id,driver_id,copilot_id,category,category_position,status,season,rally_events(name,start_date)")
       .eq("published", true)
       .in("category_position", [1, 2, 3]),
   ]);
@@ -145,6 +147,7 @@ export default async function Page() {
       id: Number(row.id),
       position: pos,
       eventName,
+      category: row.category?.trim() || null,
       startDate: evObj?.start_date || "",
       season: Number(row.season || 0),
     };
@@ -338,10 +341,17 @@ export default async function Page() {
                               {driverPodiums.map((pod) => (
                                 <li
                                   key={pod.id}
-                                  className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-sm font-bold text-gray-100"
+                                  className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-sm font-bold text-gray-100"
                                 >
                                   <LaurelBadge position={pod.position} size="xs" />
-                                  <span className="leading-snug">{pod.eventName}</span>
+                                  <div className="min-w-0 leading-snug">
+                                    <span className="block">{pod.eventName}</span>
+                                    {pod.category && (
+                                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-yellow-400/90">
+                                        {pod.category}
+                                      </span>
+                                    )}
+                                  </div>
                                 </li>
                               ))}
                             </ul>

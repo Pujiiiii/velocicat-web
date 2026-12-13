@@ -1304,7 +1304,11 @@ export async function extractPdeRacingMultiDriverTimes(params: {
         category_position: catPos,
         category_name: plan.selectedCategoryName || null,
         entry_type: "stage",
-        message: catPos != null ? `${formatOrdinalCa(catPos)} al tram` : "Temps registrat",
+        message: plan.selectedCategoryName
+          ? `Categoria: ${plan.selectedCategoryName}`
+          : catPos != null
+            ? `${formatOrdinalCa(catPos)} al tram`
+            : "Temps registrat",
         status: "finished",
       });
     }
@@ -1328,7 +1332,9 @@ export async function extractPdeRacingMultiDriverTimes(params: {
         category_position: null,
         category_name: plan.selectedCategoryName || null,
         entry_type: "final",
-        message: `${plan.matchedRetired.status.toUpperCase()} — ${reasonText}${controlText}`,
+        message: `${plan.matchedRetired.status.toUpperCase()} — ${reasonText}${controlText}${
+          plan.selectedCategoryName ? ` · Categoria: ${plan.selectedCategoryName}` : ""
+        }`,
         status: plan.matchedRetired.status,
       });
     } else if (plan.matchedClassified) {
@@ -1367,8 +1373,9 @@ export async function extractPdeRacingMultiDriverTimes(params: {
         category_position: finalCatPos,
         category_name: plan.selectedCategoryName || null,
         entry_type: "final",
-        message:
-          finalCatPos != null
+        message: plan.selectedCategoryName
+          ? `Categoria: ${plan.selectedCategoryName}`
+          : finalCatPos != null
             ? `${formatOrdinalCa(finalCatPos)} · ${meta.title}`
             : meta.title,
         status: "finished",

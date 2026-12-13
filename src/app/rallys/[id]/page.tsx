@@ -173,9 +173,16 @@ export default async function Page({ params }: Props) {
                           <LaurelBadge position={x.category_position} size="md" />
                         </Reveal>
                         <div className="min-w-0">
-                          <p className="font-black text-gray-950 text-base leading-tight">
-                            {e.name}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-black text-gray-950 text-base leading-tight">
+                              {e.name}
+                            </p>
+                            {x.category && (
+                              <span className="rounded bg-gray-200 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-gray-800">
+                                {x.category}
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-0.5 text-sm font-bold text-gray-800">
                             {x.driver?.name || "VelociCAT"}
                             {x.copilot?.name ? ` / ${x.copilot.name}` : ""}

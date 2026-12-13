@@ -2834,10 +2834,15 @@ function ConsolidarResultatsModal({
           const msgText = String(latest.message || "");
           const stageText = String(latest.stage || "");
 
-          // Intentem extreure el nom de categoria del missatge de PDE-Racing/Live
+          // Intentem extreure el nom de categoria del missatge de PDE-Racing/Live (prioritzant «Categoria: ...»)
+          const parseCatFromText = (txt: string) =>
+            txt.match(/(?:^|\s*[·|]\s*)categoria\s*:\s*([^·|]+?)(?=\s*(?:[·|]|$))/i)?.[1]?.trim() ||
+            txt.match(/a\s+([^()]+?)\s*$/i)?.[1]?.trim() ||
+            txt.match(/\(([^()]+)\)\s*$/)?.[1]?.trim() ||
+            "";
           const catFromMsg =
-            msgText.match(/a\s+([^()]+?)\s*$/i)?.[1]?.trim() ||
-            msgText.match(/\(([^()]+)\)\s*$/)?.[1]?.trim() ||
+            parseCatFromText(msgText) ||
+            updates.map((u) => parseCatFromText(String(u.message || ""))).find(Boolean) ||
             "";
           const defaultCat = catFromMsg || carObj?.fiaGroup || "Rally";
 
@@ -3087,7 +3092,10 @@ function ConsolidarResultatsModal({
                           const cObj = cars.find((c) => c.id === cid);
                           updateRow(idx, {
                             car_id: cid,
-                            category: cObj?.fiaGroup || row.category,
+                            category:
+                              row.category && row.category !== "Rally"
+                                ? row.category
+                                : cObj?.fiaGroup || row.category,
                           });
                         }}
                         className="w-full border rounded-lg p-2 font-bold bg-white text-gray-900"
@@ -3685,6 +3693,25 @@ function LiveSyncStation({
         const catPos = st.category_position != null ? Number(st.category_position) : null;
         const fallbackPos = catPos == null && st.position != null ? Number(st.position) : null;
 
+        const rawMsg =
+          String(st.message || "").trim() ||
+          (catPos != null
+            ? catPos === 1
+              ? "1r"
+              : catPos === 2
+                ? "2n"
+                : catPos === 3
+                  ? "3r"
+                  : `P${catPos}`
+            : "Temps registrat");
+        const catTag = typeof st.category_name === "string" ? st.category_name.trim() : "";
+        const resolvedMessage =
+          catTag && !/categoria\s*:/i.test(rawMsg)
+            ? rawMsg === "Temps registrat"
+              ? `Categoria: ${catTag}`
+              : `${rawMsg} · Categoria: ${catTag}`
+            : rawMsg;
+
         const payload = {
           event_id: Number(selectedEventId),
           driver_id: targetDriverId,
@@ -3693,17 +3720,7 @@ function LiveSyncStation({
           gap: st.gap,
           position: fallbackPos,
           category_position: catPos,
-          message:
-            st.message ||
-            (catPos != null
-              ? catPos === 1
-                ? "1r"
-                : catPos === 2
-                  ? "2n"
-                  : catPos === 3
-                    ? "3r"
-                    : `P${catPos}`
-              : "Temps registrat"),
+          message: resolvedMessage,
           is_live: true,
         };
 
@@ -4570,7 +4587,19 @@ function AdminLiveGroupedList({
     if (m) return Number.parseInt(m[1], 10);
     const leading = s.match(/^(\d+)\b/);
     if (leading) return Number.parseInt(leading[1], 10);
-    return 9999;
+    return -1;
+  };
+
+  const parseCatAndNote = (message?: string | null) => {
+    const raw = String(message || "").trim();
+    if (!raw) return { categoryName: null as string | null, cleanNote: null as string | null };
+    const catMatch = raw.match(/(?:^|\s*[·|]\s*)categoria\s*:\s*([^·|]+?)(?=\s*(?:[·|]|$))/i);
+    const categoryName = catMatch?.[1]?.trim() || null;
+    let rest = raw;
+    if (catMatch) {
+      rest = rest.replace(catMatch[0], " ").replace(/^\s*[·|]+\s*|\s*[·|]+\s*$/g, "").trim();
+    }
+    return { categoryName, cleanNote: rest || null };
   };
 
   const detectRet = (row: Row): "dsq" | "dns" | "dnf" | null => {
@@ -4649,10 +4678,10 @@ function AdminLiveGroupedList({
         }
 
         const sortedStages = Array.from(stageMap.values()).sort((a, b) => {
-          if (a.isFinal && !b.isFinal) return 1;
-          if (!a.isFinal && b.isFinal) return -1;
-          if (a.order !== b.order) return a.order - b.order;
-          return a.title.localeCompare(b.title, "ca", { numeric: true, sensitivity: "base" });
+          if (a.isFinal && !b.isFinal) return -1;
+          if (!a.isFinal && b.isFinal) return 1;
+          if (a.order !== b.order) return b.order - a.order;
+          return b.title.localeCompare(a.title, "ca", { numeric: true, sensitivity: "base" });
         });
 
         for (const st of sortedStages) {
@@ -4745,6 +4774,7 @@ function AdminLiveGroupedList({
                       const pos = r.category_position ?? r.position;
                       const ret = detectRet(r);
                       const isPodium = !ret && (pos === 1 || pos === 2 || pos === 3);
+                      const { categoryName, cleanNote } = parseCatAndNote(r.message);
 
                       return (
                         <div
@@ -4769,10 +4799,17 @@ function AdminLiveGroupedList({
                             )}
 
                             <div className="min-w-0">
-                              <b className="text-sm text-gray-900">{dr?.label || "Pilot"}</b>
-                              {ret && r.message && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <b className="text-sm text-gray-900">{dr?.label || "Pilot"}</b>
+                                {categoryName && (
+                                  <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-gray-700">
+                                    {categoryName}
+                                  </span>
+                                )}
+                              </div>
+                              {ret && cleanNote && (
                                 <p className="text-[11px] font-medium text-red-700 truncate">
-                                  {r.message}
+                                  {cleanNote}
                                 </p>
                               )}
                             </div>
@@ -4923,6 +4960,11 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             Temporada {row.season}
           </span>
           <span className="text-xs font-bold text-gray-700">{ev ? ev.label : `Rally #${row.event_id || "—"}`}</span>
+          {row.category && (
+            <span className="rounded bg-gray-900 px-2 py-0.5 text-[10px] font-black uppercase text-yellow-400">
+              {row.category}
+            </span>
+          )}
           <span
             className={`rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
               }`}
