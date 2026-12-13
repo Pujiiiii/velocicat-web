@@ -137,6 +137,9 @@ export default function AdminPage() {
   const pendingDriversSaveRef = useRef<Row[] | null>(null);
   const [carFilterResults, setCarFilterResults] = useState<number | "all">("all");
   const [driverFilterResults, setDriverFilterResults] = useState<number | "all">("all");
+  const [liveStatusFilter, setLiveStatusFilter] = useState<"active" | "archived" | "all">("active");
+  const [liveEventFilter, setLiveEventFilter] = useState<number | "all">("all");
+  const [cleaningLive, setCleaningLive] = useState(false);
   const [contactSubjectFilter, setContactSubjectFilter] = useState<string>("all");
   const [contactStatusFilter, setContactStatusFilter] = useState<"all" | "new">("all");
   const [mostrarModalConsolidar, setMostrarModalConsolidar] = useState(false);
@@ -978,7 +981,43 @@ export default function AdminPage() {
     }
   };
 
-  // Filtres de palmarès (vehicle + pilot) i missatges (motiu + estat)
+  const eliminarArxivatsLive = async (eventIdToClean: number | "all") => {
+    const targets = cmsRows.filter(
+      (r) => !r.is_live && (eventIdToClean === "all" || Number(r.event_id) === Number(eventIdToClean))
+    );
+    if (targets.length === 0) {
+      alert("No hi ha cap registre arxivat per eliminar.");
+      return;
+    }
+
+    const evLabel =
+      eventIdToClean === "all"
+        ? "tots els rallys arxivats"
+        : relations.events.find((e) => e.id === Number(eventIdToClean))?.label || `el rally #${eventIdToClean}`;
+
+    const confirmed = window.confirm(
+      `Vols eliminar definitivament els ${targets.length} registres arxivats de ${evLabel}?\n\nNota: això també esborrarà l'històric tram a tram de la fitxa d'aquesta prova (/rallys/[id]). Els podis ja publicats a Palmarès i /pilots NO s'esborraran.`
+    );
+    if (!confirmed) return;
+
+    setCleaningLive(true);
+    try {
+      const ids = targets.map((r) => Number(r.id)).filter((id) => Number.isInteger(id));
+      const { error: err } = await supabase.from("live_updates").delete().in("id", ids);
+      if (err) throw err;
+      setSuccessMsg(`Neteja completada: s'han eliminat ${ids.length} registres arxivats.`);
+      if (eventIdToClean !== "all" && liveEventFilter === eventIdToClean) {
+        setLiveEventFilter("all");
+      }
+      carregarCmsRows("live");
+    } catch (e: any) {
+      setError("Error netejant els registres arxivats: " + (e?.message || "Error desconegut"));
+    } finally {
+      setCleaningLive(false);
+    }
+  };
+
+  // Filtres de palmarès (vehicle + pilot), Rally LIVE (actius/arxivats + rally) i missatges (motiu + estat)
   const filteredResults =
     activeTab === "results"
       ? cmsRows.filter((r) => {
@@ -989,16 +1028,25 @@ export default function AdminPage() {
           Number(r.copilot_id) === Number(driverFilterResults);
         return matchesCar && matchesDriver;
       })
-      : activeTab === "contacts"
+      : activeTab === "live"
         ? cmsRows.filter((r) => {
-          const matchesStatus = contactStatusFilter === "all" || r.status === "new";
-          const matchesSubject =
-            contactSubjectFilter === "all" ||
-            resolveContactSubject(r.subject) === contactSubjectFilter ||
-            String(r.subject || "").toLowerCase() === contactSubjectFilter.toLowerCase();
-          return matchesStatus && matchesSubject;
+          const matchesStatus =
+            liveStatusFilter === "all" ||
+            (liveStatusFilter === "active" ? Boolean(r.is_live) : !r.is_live);
+          const matchesEvent =
+            liveEventFilter === "all" || Number(r.event_id) === Number(liveEventFilter);
+          return matchesStatus && matchesEvent;
         })
-        : cmsRows;
+        : activeTab === "contacts"
+          ? cmsRows.filter((r) => {
+            const matchesStatus = contactStatusFilter === "all" || r.status === "new";
+            const matchesSubject =
+              contactSubjectFilter === "all" ||
+              resolveContactSubject(r.subject) === contactSubjectFilter ||
+              String(r.subject || "").toLowerCase() === contactSubjectFilter.toLowerCase();
+            return matchesStatus && matchesSubject;
+          })
+          : cmsRows;
 
   // Renderitzat de càrrega o login
   if (loading && !session) {
@@ -1878,6 +1926,89 @@ export default function AdminPage() {
               </div>
             )}
 
+            {/* Filtres i neteja per a Rally LIVE (per defecte només actius, arxivats a banda) */}
+            {activeTab === "live" && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLiveStatusFilter("active")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
+                      liveStatusFilter === "active"
+                        ? "bg-red-600 text-white shadow-sm"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                  >
+                    🔴 En directe ({cmsRows.filter((r) => r.is_live).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLiveStatusFilter("archived")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
+                      liveStatusFilter === "archived"
+                        ? "bg-gray-950 text-yellow-400 shadow-sm"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                  >
+                    📦 Arxivats ({cmsRows.filter((r) => !r.is_live).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLiveStatusFilter("all")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase transition ${
+                      liveStatusFilter === "all"
+                        ? "bg-gray-800 text-white shadow-sm"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }`}
+                  >
+                    Tots ({cmsRows.length})
+                  </button>
+
+                  {cmsRows.length > 0 && (
+                    <select
+                      value={liveEventFilter}
+                      onChange={(e) =>
+                        setLiveEventFilter(e.target.value === "all" ? "all" : Number(e.target.value))
+                      }
+                      className="ml-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-800"
+                    >
+                      <option value="all">Tots els rallys</option>
+                      {Array.from(
+                        new Set(cmsRows.map((r) => Number(r.event_id)).filter((id) => Number.isInteger(id) && id > 0))
+                      ).map((evId) => {
+                        const ev = relations.events.find((e) => e.id === evId);
+                        const cnt = cmsRows.filter((r) => Number(r.event_id) === evId).length;
+                        return (
+                          <option key={evId} value={evId}>
+                            {ev ? ev.label : `Rally #${evId}`} ({cnt})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                </div>
+
+                {cmsRows.some(
+                  (r) => !r.is_live && (liveEventFilter === "all" || Number(r.event_id) === Number(liveEventFilter))
+                ) && (
+                  <button
+                    type="button"
+                    disabled={cleaningLive}
+                    onClick={() => void eliminarArxivatsLive(liveEventFilter)}
+                    className="rounded-lg bg-red-100 px-3.5 py-1.5 text-xs font-black uppercase text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
+                  >
+                    {cleaningLive
+                      ? "Netejant..."
+                      : liveEventFilter === "all"
+                        ? `🗑️ Netejar arxivats (${cmsRows.filter((r) => !r.is_live).length})`
+                        : `🗑️ Netejar arxivats d'aquest rally (${
+                            cmsRows.filter((r) => !r.is_live && Number(r.event_id) === Number(liveEventFilter)).length
+                          })`}
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className={`grid items-start gap-8 ${editingItem && activeTab !== "contacts" ? "lg:grid-cols-[1fr_1.3fr]" : "grid-cols-1"}`}>
               {/* FORMULARI EDITOR (si s'està editant o creant) */}
               {editingItem && activeTab !== "contacts" && (
@@ -1941,10 +2072,33 @@ export default function AdminPage() {
                   </p>
                 )}
 
+                {activeTab === "live" && liveStatusFilter === "archived" && filteredResults.length > 0 && (
+                  <p className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-xs font-medium text-gray-600">
+                    <b>📦 Registres arxivats:</b> queden ocults de la vista <i>En directe</i> però es mantenen a la fitxa de cada prova (<code>/rallys/[id]</code>). Si vols netejar una prova de test, prem <b>🗑️ Netejar arxivats</b> a dalt.
+                  </p>
+                )}
+
                 {filteredResults.length === 0 ? (
                   <div className="rounded-xl border-2 border-dashed p-8 text-center font-bold text-gray-500">
-                    No hi ha cap element registrat en aquest apartat.
+                    {activeTab === "live" && liveStatusFilter === "active"
+                      ? cmsRows.some((r) => !r.is_live)
+                        ? "No hi ha cap temps actiu en directe ara mateix. Els rallys finalitzats són a la pestanya «📦 Arxivats»."
+                        : "No hi ha cap temps actiu en directe."
+                      : "No hi ha cap element registrat en aquest apartat."}
                   </div>
+                ) : activeTab === "live" ? (
+                  <AdminLiveGroupedList
+                    rows={filteredResults}
+                    relations={relations}
+                    cleaningLive={cleaningLive}
+                    onCleanArchivedEvent={(evId) => void eliminarArxivatsLive(evId)}
+                    onEdit={(row) => {
+                      setError("");
+                      setSuccessMsg("");
+                      setEditingItem(row);
+                    }}
+                    onDelete={(id) => eliminarCmsItem(id)}
+                  />
                 ) : (
                   filteredResults.map((r, index) => {
                     const isDriverTab = activeTab === "drivers";
@@ -4382,6 +4536,284 @@ function LiveSyncStation({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// =========================================================================
+// VISTA AGRUPADA PER TRAMS (TC1, TC2... I POSICIÓ FINAL) DINS /ADMIN -> RALLY LIVE
+// =========================================================================
+
+function AdminLiveGroupedList({
+  rows,
+  relations,
+  cleaningLive,
+  onCleanArchivedEvent,
+  onEdit,
+  onDelete,
+}: {
+  rows: Row[];
+  relations: Relations;
+  cleaningLive: boolean;
+  onCleanArchivedEvent: (eventId: number) => void;
+  onEdit: (row: Row) => void;
+  onDelete: (id: number) => void;
+}) {
+  const isFinalLabel = (stage?: string | null) =>
+    /classificaci[oó]\s*(?:final|provisional)|posici[oó]\s*final|^final\b|^resultats?\s*finals?/i.test(
+      String(stage || "").trim()
+    );
+
+  const stageOrderOf = (stage?: string | null) => {
+    const s = String(stage || "").trim();
+    const m = s.match(/(?:TC|SS|TRAM|TRAMO|PE|MANGA|PUJADA|SUBIDA)\s*[-:]?\s*(\d+)/i);
+    if (m) return Number.parseInt(m[1], 10);
+    const leading = s.match(/^(\d+)\b/);
+    if (leading) return Number.parseInt(leading[1], 10);
+    return 9999;
+  };
+
+  const detectRet = (row: Row): "dsq" | "dns" | "dnf" | null => {
+    const hay = `${row.stage || ""} ${row.message || ""}`;
+    if (/\bdsq\b|desqualif|excl[oò]s/i.test(hay)) return "dsq";
+    if (/\bdns\b|no pren la sortida/i.test(hay)) return "dns";
+    if (/\bdnf\b|aband[oó]|retirat|avaria|sortida de carretera/i.test(hay)) return "dnf";
+    return null;
+  };
+
+  // Agrupem primer per Rally (per si n'hi ha més d'un a Arxivats/Tots)
+  const eventsMap = new Map<string, { eventId: number | null; eventLabel: string; rows: Row[] }>();
+  for (const row of rows) {
+    const evId = row.event_id ? Number(row.event_id) : null;
+    const key = String(evId ?? "none");
+    const evObj = evId ? relations.events.find((e) => e.id === evId) : undefined;
+    const existing = eventsMap.get(key);
+    if (existing) {
+      existing.rows.push(row);
+    } else {
+      eventsMap.set(key, {
+        eventId: evId,
+        eventLabel: evObj?.label || (evId ? `Rally #${evId}` : "Sense rally assignat"),
+        rows: [row],
+      });
+    }
+  }
+
+  const eventGroups = Array.from(eventsMap.values());
+
+  return (
+    <div className="space-y-6">
+      {eventGroups.map((evGroup) => {
+        const stageMap = new Map<
+          string,
+          {
+            key: string;
+            title: string;
+            order: number;
+            isFinal: boolean;
+            isProvisional: boolean;
+            hasLive: boolean;
+            rows: Row[];
+          }
+        >();
+
+        for (const r of evGroup.rows) {
+          const rawStage = String(r.stage || "Tram").trim();
+          const isFinal = isFinalLabel(rawStage);
+          const isProvisional = isFinal && /provisional/i.test(rawStage);
+          const gKey = isFinal ? "__FINAL__" : rawStage.toUpperCase();
+          let grp = stageMap.get(gKey);
+          if (!grp) {
+            grp = {
+              key: gKey,
+              title: isFinal
+                ? isProvisional
+                  ? "Classificació Provisional"
+                  : "Posició final"
+                : rawStage,
+              order: isFinal ? 1_000_000 : stageOrderOf(rawStage),
+              isFinal,
+              isProvisional,
+              hasLive: Boolean(r.is_live),
+              rows: [],
+            };
+            stageMap.set(gKey, grp);
+          } else {
+            if (r.is_live) grp.hasLive = true;
+            if (isFinal && !isProvisional && grp.isProvisional) {
+              grp.isProvisional = false;
+              grp.title = "Posició final";
+            }
+          }
+          grp.rows.push(r);
+        }
+
+        const sortedStages = Array.from(stageMap.values()).sort((a, b) => {
+          if (a.isFinal && !b.isFinal) return 1;
+          if (!a.isFinal && b.isFinal) return -1;
+          if (a.order !== b.order) return a.order - b.order;
+          return a.title.localeCompare(b.title, "ca", { numeric: true, sensitivity: "base" });
+        });
+
+        for (const st of sortedStages) {
+          st.rows.sort((a, b) => {
+            const aRet = detectRet(a);
+            const bRet = detectRet(b);
+            if (aRet && !bRet) return 1;
+            if (!aRet && bRet) return -1;
+            const aPos = a.category_position ?? a.position ?? 9999;
+            const bPos = b.category_position ?? b.position ?? 9999;
+            if (aPos !== bPos) return aPos - bPos;
+            const aDr = relations.drivers.find((d) => d.id === Number(a.driver_id))?.label || "";
+            const bDr = relations.drivers.find((d) => d.id === Number(b.driver_id))?.label || "";
+            return aDr.localeCompare(bDr, "ca", { sensitivity: "base" });
+          });
+        }
+
+        const archivedCountInEvent = evGroup.rows.filter((r) => !r.is_live).length;
+
+        return (
+          <div key={evGroup.eventLabel} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-100 px-4 py-2.5 border border-gray-200">
+              <h3 className="text-sm font-black uppercase italic text-gray-900">
+                🏁 {evGroup.eventLabel}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-[11px] font-bold uppercase text-gray-500">
+                  {sortedStages.length} {sortedStages.length === 1 ? "bloc" : "blocs"} · {evGroup.rows.length} registres
+                </span>
+                {evGroup.eventId && archivedCountInEvent > 0 && (
+                  <button
+                    type="button"
+                    disabled={cleaningLive}
+                    onClick={() => onCleanArchivedEvent(evGroup.eventId!)}
+                    className="rounded-lg bg-red-100 px-2.5 py-1 text-[11px] font-black uppercase text-red-700 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
+                  >
+                    🗑️ Netejar arxivats ({archivedCountInEvent})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {sortedStages.map((stageGrp) => (
+                <div
+                  key={stageGrp.key}
+                  className={`overflow-hidden rounded-xl border shadow-xs ${
+                    stageGrp.isFinal
+                      ? "border-yellow-400 bg-yellow-50/30"
+                      : "border-gray-200 bg-white"
+                  }`}
+                >
+                  {/* Títol del tram (TC1, TC2... o Posició final) */}
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b ${
+                      stageGrp.isFinal
+                        ? "bg-gray-950 text-yellow-400 border-yellow-400/50"
+                        : "bg-gray-50 text-gray-900 border-gray-200"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded px-2 py-0.5 text-[10px] font-black uppercase ${
+                          stageGrp.hasLive
+                            ? "bg-red-600 text-white"
+                            : stageGrp.isFinal
+                              ? "bg-white/15 text-gray-200"
+                              : "bg-gray-200 text-gray-700"
+                        }`}
+                      >
+                        {stageGrp.hasLive ? "LIVE" : "Arxivat"}
+                      </span>
+                      <b className="text-sm uppercase tracking-wide">
+                        {stageGrp.isFinal ? `🏁 ${stageGrp.title}` : stageGrp.title}
+                      </b>
+                    </div>
+                    <span
+                      className={`text-[11px] font-bold ${
+                        stageGrp.isFinal ? "text-gray-300" : "text-gray-500"
+                      }`}
+                    >
+                      {stageGrp.rows.length} {stageGrp.rows.length === 1 ? "pilot" : "pilots"}
+                    </span>
+                  </div>
+
+                  {/* Llistat de pilots d'aquest tram */}
+                  <div className="divide-y divide-gray-100">
+                    {stageGrp.rows.map((r) => {
+                      const dr = relations.drivers.find((d) => d.id === Number(r.driver_id));
+                      const pos = r.category_position ?? r.position;
+                      const ret = detectRet(r);
+                      const isPodium = !ret && (pos === 1 || pos === 2 || pos === 3);
+
+                      return (
+                        <div
+                          key={r.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 hover:bg-gray-50/70 transition"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {isPodium ? (
+                              <LaurelBadge position={pos} size="xs" />
+                            ) : ret ? (
+                              <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase text-white">
+                                {ret.toUpperCase()}
+                              </span>
+                            ) : pos != null ? (
+                              <span className="rounded bg-gray-900 px-2 py-0.5 text-[11px] font-black text-yellow-400">
+                                P{pos}
+                              </span>
+                            ) : (
+                              <span className="rounded bg-gray-100 px-2 py-0.5 text-[11px] font-bold text-gray-500">
+                                —
+                              </span>
+                            )}
+
+                            <div className="min-w-0">
+                              <b className="text-sm text-gray-900">{dr?.label || "Pilot"}</b>
+                              {ret && r.message && (
+                                <p className="text-[11px] font-medium text-red-700 truncate">
+                                  {r.message}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            {r.time && (
+                              <span className="font-mono text-xs font-black bg-gray-900 text-yellow-400 px-2 py-0.5 rounded">
+                                ⏱️ {r.time}
+                              </span>
+                            )}
+                            {r.gap && (
+                              <span className="font-mono text-xs font-bold text-gray-500">
+                                {r.gap}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onEdit(r)}
+                              className="rounded-lg bg-gray-100 px-2.5 py-1 text-[11px] font-black uppercase text-gray-800 hover:bg-gray-200 transition"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDelete(r.id)}
+                              className="rounded-lg bg-red-100 px-2.5 py-1 text-[11px] font-black uppercase text-red-700 hover:bg-red-200 transition"
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

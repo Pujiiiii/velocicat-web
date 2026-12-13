@@ -23,7 +23,7 @@ interface RallyStageBoardProps {
 }
 
 export function isFinalStageLabel(stage?: string | null): boolean {
-  return /classificaci[oó]\s*(?:final|provisional)|^final\b|^resultats?\s*finals?/i.test(
+  return /classificaci[oó]\s*(?:final|provisional)|posici[oó]\s*final|^final\b|^resultats?\s*finals?/i.test(
     String(stage || "").trim()
   );
 }
@@ -78,7 +78,7 @@ export default function RallyStageBoard({
         title: isFinal
           ? isProvisional
             ? "Classificació Provisional"
-            : "Resultats Finals"
+            : "Posició final"
           : rawStage,
         order: isFinal ? 1_000_000 : extractStageOrder(rawStage),
         isFinal,
@@ -87,9 +87,9 @@ export default function RallyStageBoard({
       };
       groupMap.set(groupKey, group);
     } else if (isFinal && !isProvisional && group.isProvisional) {
-      // Si algun pilot ja té Resultats Finals, elevem el títol del bloc
+      // Si algun pilot ja té Posició final, elevem el títol del bloc
       group.isProvisional = false;
-      group.title = "Resultats Finals";
+      group.title = "Posició final";
     }
 
     // Evitem duplicar el mateix pilot dins del mateix bloc (mantenint el registre més recent)
@@ -224,8 +224,14 @@ export default function RallyStageBoard({
                         <span className="inline-flex h-7 min-w-[2.5rem] items-center justify-center rounded-md bg-red-600 px-2 text-[10px] font-black uppercase text-white">
                           {retiredStatus.toUpperCase()}
                         </span>
-                      ) : !group.isFinal && pos != null ? (
-                        <span className="inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-gray-900 px-2 text-xs font-black text-yellow-400">
+                      ) : pos != null ? (
+                        <span
+                          className={`inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md px-2 text-xs font-black ${
+                            group.isFinal
+                              ? "bg-white/15 text-yellow-300"
+                              : "bg-gray-900 text-yellow-400"
+                          }`}
+                        >
                           P{pos}
                         </span>
                       ) : (

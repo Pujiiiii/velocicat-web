@@ -288,7 +288,7 @@ export default function LiveFeedClient({
                 {activeTracking.eventName}
               </h2>
               <p className="mt-2 text-sm sm:text-base text-red-100 max-w-2xl">
-                El sistema està connectat al cronometratge oficial i publicarà automàticament cada tram (`TC1`, `TC2`…) i la classificació tan bon punt surtin els primers temps.
+                El sistema està connectat al cronometratge oficial i publicarà automàticament cada tram (TC1, TC2…) i la classificació tan bon punt surtin els primers temps.
               </p>
             </div>
             <Link
