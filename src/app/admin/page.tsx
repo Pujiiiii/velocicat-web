@@ -864,19 +864,36 @@ export default function AdminPage() {
     }
 
     if (activeTab === "results") {
+      // Sanejament segur de claus foranes (evita enviar 0 o IDs inexistents)
+      (["event_id", "driver_id", "copilot_id", "car_id"] as const).forEach((fk) => {
+        if (fk in clean) {
+          const val = clean[fk];
+          const n = val === "" || val === null || val === undefined ? NaN : Number(val);
+          clean[fk] = Number.isInteger(n) && n > 0 ? n : null;
+        }
+      });
+      if (clean.car_id != null && !relations.cars.some((c) => c.id === Number(clean.car_id))) {
+        clean.car_id = null;
+      }
+
       const event = relations.events.find((e) => e.id === Number(clean.event_id));
       if (clean.driver_id == null) {
         setError("Error: cal seleccionar un pilot per al resultat.");
         return;
       }
-      if (event?.eventType === "rally" || event?.eventType === "rally_sprint") {
-        if (clean.copilot_id == null) {
-          setError("Error: el copilot és obligatori en rally i rally sprint.");
-          return;
-        }
-      } else if (event?.eventType === "pujada_costa") {
+      if (event?.eventType === "pujada_costa") {
         clean.copilot_id = null;
       }
+    }
+
+    if (activeTab === "live") {
+      (["event_id", "driver_id"] as const).forEach((fk) => {
+        if (fk in clean) {
+          const val = clean[fk];
+          const n = val === "" || val === null || val === undefined ? NaN : Number(val);
+          clean[fk] = Number.isInteger(n) && n > 0 ? n : null;
+        }
+      });
     }
 
     if (activeTab === "drivers") {
@@ -5212,10 +5229,7 @@ function CmsEditor({
 
   const required = (name: string) =>
     requiredFields[tab]?.includes(name) ||
-    (tab === "results" && name === "driver_id") ||
-    (tab === "results" &&
-      name === "copilot_id" &&
-      (selectedEvent?.eventType === "rally" || selectedEvent?.eventType === "rally_sprint"));
+    (tab === "results" && name === "driver_id");
 
   const relationOptions: Record<string, Option[]> = {
     event_id: relations.events,
@@ -5232,10 +5246,26 @@ function CmsEditor({
         e.preventDefault();
         const payload = { ...form };
         numeric.forEach((k) => {
-          if (k in payload) payload[k] = payload[k] === "" ? null : Number(payload[k]);
+          if (k in payload) {
+            const val = payload[k];
+            if (val === "" || val === null || val === undefined) {
+              payload[k] = null;
+            } else {
+              const n = Number(val);
+              payload[k] = Number.isFinite(n) ? n : null;
+            }
+          }
         });
         ["event_id", "driver_id", "copilot_id", "car_id"].forEach((k) => {
-          if (k in payload) payload[k] = payload[k] === "" ? null : Number(payload[k]);
+          if (k in payload) {
+            const val = payload[k];
+            if (val === "" || val === null || val === undefined) {
+              payload[k] = null;
+            } else {
+              const n = Number(val);
+              payload[k] = Number.isInteger(n) && n > 0 ? n : null;
+            }
+          }
         });
         if (["drivers", "results"].includes(tab)) {
           payload.published = form.published !== false;
