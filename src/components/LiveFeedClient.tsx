@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { supabase } from "../utils/supabase";
-import LaurelBadge from "./LaurelBadge";
+import RallyStageBoard from "./RallyStageBoard";
 
 export type LiveItem = {
   id: number;
@@ -20,19 +21,33 @@ export type LiveItem = {
   drivers: { name: string } | null;
 };
 
+export interface ActiveTrackingInfo {
+  eventId: number;
+  eventName: string;
+  lastSyncedAt: string | null;
+  lastSyncSummary: string | null;
+}
+
 interface Props {
   initialActive: LiveItem[];
   initialRecent: LiveItem[];
+  initialTracking?: ActiveTrackingInfo | null;
 }
 
-const ACTIVE_REFRESH_SECONDS = 20;
+const ACTIVE_REFRESH_SECONDS = 25;
 const IDLE_REFRESH_SECONDS = 60;
 
-export default function LiveFeedClient({ initialActive, initialRecent }: Props) {
+export default function LiveFeedClient({
+  initialActive,
+  initialRecent,
+  initialTracking = null,
+}: Props) {
   const [active, setActive] = useState<LiveItem[]>(initialActive);
   const [recent, setRecent] = useState<LiveItem[]>(initialRecent);
+  const [activeTracking, setActiveTracking] = useState<ActiveTrackingInfo | null>(initialTracking);
   const [loading, setLoading] = useState(false);
-  const isLiveNow = active.length > 0;
+
+  const isLiveNow = active.length > 0 || activeTracking !== null;
   const intervalDuration = isLiveNow ? ACTIVE_REFRESH_SECONDS : IDLE_REFRESH_SECONDS;
 
   const [secondsLeft, setSecondsLeft] = useState(intervalDuration);
@@ -40,33 +55,67 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
   const fetchingRef = useRef(false);
   const secondsRef = useRef(intervalDuration);
 
-  const fetchLiveUpdates = useCallback(async () => {
+  const fetchLiveUpdates = useCallback(async (triggerSync = true) => {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     setLoading(true);
     try {
-      const [activeRes, recentRes] = await Promise.all([
+      // Dispara una comprovació automàtica amb throttle (90s al servidor) perquè els nous trams es publiquin sols
+      if (triggerSync) {
+        await fetch("/api/live-sync", { cache: "no-store" }).catch(() => null);
+      }
+
+      const [activeRes, recentRes, trackRes] = await Promise.all([
         supabase
           .from("live_updates")
           .select("*,rally_events(name),drivers(name)")
           .eq("is_live", true)
           .order("created_at", { ascending: false })
-          .limit(50),
+          .limit(200),
         supabase
           .from("live_updates")
           .select("*,rally_events(name),drivers(name)")
           .eq("is_live", false)
           .order("created_at", { ascending: false })
-          .limit(10),
+          .limit(60),
+        supabase
+          .from("live_tracking_sessions")
+          .select("event_id,pde_event_title,last_synced_at,last_sync_summary,rally_events(name)")
+          .eq("is_active", true)
+          .order("updated_at", { ascending: false })
+          .limit(1),
       ]);
 
       const nextActive = (activeRes.data || []) as unknown as LiveItem[];
       if (activeRes.data) setActive(nextActive);
       if (recentRes.data) setRecent(recentRes.data as unknown as LiveItem[]);
+
+      let nextTracking: ActiveTrackingInfo | null = null;
+      if (!trackRes.error && trackRes.data && trackRes.data[0]) {
+        const row = trackRes.data[0] as unknown as {
+          event_id: number;
+          pde_event_title?: string | null;
+          last_synced_at?: string | null;
+          last_sync_summary?: string | null;
+          rally_events?: { name?: string | null } | Array<{ name?: string | null }> | null;
+        };
+        const ev = Array.isArray(row.rally_events) ? row.rally_events[0] : row.rally_events;
+        nextTracking = {
+          eventId: Number(row.event_id),
+          eventName: ev?.name?.trim() || row.pde_event_title?.trim() || "Rally en directe",
+          lastSyncedAt: row.last_synced_at || null,
+          lastSyncSummary: row.last_sync_summary || null,
+        };
+      }
+      setActiveTracking(nextTracking);
+
       setLastRefreshedLabel(
         new Date().toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid" })
       );
-      const nextDuration = nextActive.length > 0 ? ACTIVE_REFRESH_SECONDS : IDLE_REFRESH_SECONDS;
+      const nextDuration =
+        nextActive.length > 0 || nextTracking !== null
+          ? ACTIVE_REFRESH_SECONDS
+          : IDLE_REFRESH_SECONDS;
       secondsRef.current = nextDuration;
       setSecondsLeft(nextDuration);
     } catch (err) {
@@ -77,13 +126,21 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
     }
   }, []);
 
-  // Compte enrere segur dins el callback del temporitzador (sense setState dins useEffect ni dins updater)
+  // Primera comprovació automàtica en entrar a /live (dins callback per evitar setState síncron a l'efecte)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void fetchLiveUpdates(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [fetchLiveUpdates]);
+
+  // Compte enrere segur dins el callback del temporitzador
   useEffect(() => {
     const timer = setInterval(() => {
       if (secondsRef.current <= 1) {
         secondsRef.current = intervalDuration;
         setSecondsLeft(intervalDuration);
-        void fetchLiveUpdates();
+        void fetchLiveUpdates(true);
       } else {
         secondsRef.current -= 1;
         setSecondsLeft(secondsRef.current);
@@ -92,18 +149,43 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
     return () => clearInterval(timer);
   }, [fetchLiveUpdates, intervalDuration]);
 
-  const isFinalStageName = (stage?: string | null) =>
-    /classificaci[oó]\s*(?:final|provisional)|^final\b/i.test(String(stage || ""));
+  // Agrupem els registres actius per esdeveniment
+  const activeEventsMap = new Map<string, { eventId: number | null; eventName: string; items: LiveItem[] }>();
+  for (const item of active) {
+    const key = String(item.event_id ?? "live");
+    const existing = activeEventsMap.get(key);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      activeEventsMap.set(key, {
+        eventId: item.event_id,
+        eventName: item.rally_events?.name || activeTracking?.eventName || "Rally en directe",
+        items: [item],
+      });
+    }
+  }
+  const activeEventGroups = Array.from(activeEventsMap.values());
 
-  const isPodiumPos = (pos: number | null | undefined): pos is 1 | 2 | 3 =>
-    pos === 1 || pos === 2 || pos === 3;
-
-  const latestActive = active.find((item) => isFinalStageName(item.stage)) || active[0];
-  const latestIsFinal = latestActive ? isFinalStageName(latestActive.stage) : false;
-  const latestDisplayPos = latestActive
-    ? latestActive.category_position ?? latestActive.position
-    : null;
-  const latestHasMedal = isPodiumPos(latestDisplayPos);
+  // Agrupem l'històric recent per esdeveniment per enllaçar a la fitxa completa de cada prova
+  const recentEventsMap = new Map<
+    string,
+    { eventId: number | null; eventName: string; stageCount: number; lastDate: string }
+  >();
+  for (const item of recent) {
+    const key = String(item.event_id ?? item.rally_events?.name ?? item.id);
+    const existing = recentEventsMap.get(key);
+    if (existing) {
+      existing.stageCount += 1;
+    } else {
+      recentEventsMap.set(key, {
+        eventId: item.event_id,
+        eventName: item.rally_events?.name || "Rally finalitzat",
+        stageCount: 1,
+        lastDate: item.created_at,
+      });
+    }
+  }
+  const recentEvents = Array.from(recentEventsMap.values()).slice(0, 6);
 
   return (
     <div className="space-y-10">
@@ -138,7 +220,7 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
             onClick={() => {
               secondsRef.current = intervalDuration;
               setSecondsLeft(intervalDuration);
-              void fetchLiveUpdates();
+              void fetchLiveUpdates(true);
             }}
             disabled={loading}
             className="inline-flex items-center gap-2 rounded-xl bg-gray-800 px-3.5 py-1.5 text-xs font-black uppercase text-white transition hover:bg-gray-700 disabled:opacity-50"
@@ -161,232 +243,112 @@ export default function LiveFeedClient({ initialActive, initialRecent }: Props) 
         </div>
       </div>
 
-      {/* Hero destacat de l'últim tram si hi ha rally en directe */}
-      {latestActive && (
-        <div className="rounded-3xl bg-gradient-to-br from-red-600 via-red-700 to-red-900 p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden">
-          <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 rounded-full bg-white/5 pointer-events-none" />
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-red-500/50 pb-5">
-            <div>
-              <span className="inline-block rounded-full bg-yellow-400 px-3 py-1 text-xs font-black uppercase text-red-950">
-                {latestIsFinal ? "🏁 Classificació" : "Últim Tram Registrat"}
-              </span>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-black italic uppercase">
-                {latestActive.rally_events?.name || "Rally en Directe"}
-              </h2>
-              <p className="text-red-100 font-bold mt-1 text-base">
-                {latestActive.stage ? latestActive.stage : "Actualització d'etapa"} · Pilot:{" "}
-                <span className="text-white font-black">{latestActive.drivers?.name || "VelociCAT"}</span>
-              </p>
-            </div>
-
-            <div className="flex items-center gap-4">
-              {latestHasMedal ? (
-                <div className="rounded-2xl bg-white/10 px-5 py-3 text-center border border-white/20 backdrop-blur-sm">
-                  <LaurelBadge position={latestDisplayPos} size="lg" className="!h-16" />
+      {/* Contingut principal: agrupat per prova i per trams (TC1 -> TC2 -> ... -> Resultats Finals) */}
+      {activeEventGroups.length > 0 ? (
+        <div className="space-y-12">
+          {activeEventGroups.map((evGroup) => (
+            <div key={evGroup.eventName} className="space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-gray-200 pb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-[11px] font-black uppercase text-white">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-yellow-300" />
+                    Seguiment en directe
+                  </span>
+                  <h2 className="mt-2 text-3xl sm:text-4xl font-black italic uppercase text-gray-950">
+                    {evGroup.eventName}
+                  </h2>
                 </div>
-              ) : !latestIsFinal && latestDisplayPos != null ? (
-                <div className="rounded-2xl bg-gray-950/80 px-5 py-3 text-center border border-white/10 backdrop-blur-sm">
-                  <div className="text-3xl sm:text-4xl font-black leading-none text-yellow-400">
-                    P{latestDisplayPos}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          {(latestActive.time || latestActive.gap || latestActive.message) && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                {latestActive.message && (
-                  <p className={`${latestIsFinal ? "text-lg font-black text-white" : "text-base text-red-50 font-medium"}`}>
-                    {latestActive.message}
-                  </p>
-                )}
-                {(latestActive.time || latestActive.gap) && (
-                  <p
-                    className={
-                      latestIsFinal
-                        ? "text-sm font-mono font-bold text-red-100/90"
-                        : "text-xl font-mono font-bold tracking-tight"
-                    }
+                {evGroup.eventId && (
+                  <Link
+                    href={`/rallys/${evGroup.eventId}`}
+                    className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-black uppercase text-gray-800 shadow-xs transition hover:border-gray-950 hover:bg-gray-950 hover:text-yellow-400"
                   >
-                    {latestActive.time && (
-                      <span>
-                        ⏱️ {latestIsFinal ? "Temps acumulat:" : "Temps:"}{" "}
-                        <span className={latestIsFinal ? "font-bold text-yellow-200" : "font-black text-yellow-300"}>
-                          {latestActive.time}
-                        </span>
-                      </span>
-                    )}
-                    {latestActive.gap && <span className="text-red-200"> · Dif: {latestActive.gap}</span>}
-                  </p>
+                    Fitxa de la prova &rarr;
+                  </Link>
                 )}
               </div>
-              <span className="text-xs text-red-200 font-mono">
-                {new Date(latestActive.created_at).toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid" })}
-              </span>
+
+              <RallyStageBoard
+                items={evGroup.items}
+                isLive={true}
+                eventName={evGroup.eventName}
+              />
             </div>
-          )}
+          ))}
+        </div>
+      ) : activeTracking ? (
+        <div className="rounded-3xl bg-gradient-to-br from-red-600 via-red-700 to-gray-950 p-8 text-white shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-yellow-400 px-3 py-1 text-xs font-black uppercase text-red-950">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
+                Seguiment automàtic activat
+              </span>
+              <h2 className="mt-3 text-3xl sm:text-4xl font-black italic uppercase">
+                {activeTracking.eventName}
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-red-100 max-w-2xl">
+                El sistema està connectat al cronometratge oficial i publicarà automàticament cada tram (`TC1`, `TC2`…) i la classificació tan bon punt surtin els primers temps.
+              </p>
+            </div>
+            <Link
+              href={`/rallys/${activeTracking.eventId}`}
+              className="rounded-xl bg-yellow-400 px-5 py-2.5 text-xs font-black uppercase text-red-800 shadow transition hover:bg-yellow-300"
+            >
+              Veure fitxa de la prova &rarr;
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-2xl">
+            🏁
+          </div>
+          <h3 className="mt-4 text-xl font-black text-gray-900">
+            Ara mateix no hi ha cap seguiment en directe actiu
+          </h3>
+          <p className="mt-2 text-sm text-gray-500 max-w-md mx-auto">
+            Quan l&apos;equip estigui competint, veuràs tots els trams cronometrats i els resultats aquí automàticament sense haver de refrescar.
+          </p>
         </div>
       )}
 
-      {/* Llistat complet de trams actius */}
-      <div>
-        <div className="flex items-center justify-between border-b pb-4">
-          <h2 className="text-2xl font-black uppercase text-gray-900 flex items-center gap-2">
-            Cronometratge Tram a Tram
-            {active.length > 0 && (
-              <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-xs text-white font-black">
-                {active.length} {active.length === 1 ? "tram" : "trams"}
-              </span>
-            )}
+      {/* Proves anteriors amb històric tram a tram desat dins la seva fitxa */}
+      {recentEvents.length > 0 && (
+        <div className="mt-14 border-t pt-10">
+          <h2 className="text-xl font-black uppercase text-gray-900">
+            Històric de proves anteriors
           </h2>
-        </div>
-
-        {active.length ? (
-          <div className="mt-6 space-y-4">
-            {active.map((item, idx) => {
-              const isFinal = isFinalStageName(item.stage);
-              const displayPos = item.category_position ?? item.position;
-              const hasMedal = isPodiumPos(displayPos);
-
-              return (
-                <article
-                  key={item.id}
-                  className={`rounded-2xl border p-5 shadow-sm transition hover:shadow-md ${
-                    isFinal
-                      ? "border-yellow-400 bg-yellow-50/40 ring-2 ring-yellow-300/60"
-                      : idx === 0
-                        ? "border-red-400 bg-white ring-2 ring-red-100"
-                        : "border-gray-200 bg-white"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-black uppercase text-red-600">
-                          {item.rally_events?.name || "Rally"}
-                        </span>
-                        {item.stage && (
-                          <span
-                            className={`rounded px-2 py-0.5 text-xs font-black ${
-                              isFinal
-                                ? "bg-gray-950 text-yellow-400 uppercase"
-                                : "bg-gray-100 text-gray-800"
-                            }`}
-                          >
-                            {isFinal ? `🏁 ${item.stage}` : item.stage}
-                          </span>
-                        )}
-                        {idx === 0 && !isFinal && (
-                          <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-black text-red-700 uppercase animate-pulse">
-                            Més recent
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-2 text-2xl font-black italic text-gray-900">
-                        {item.drivers?.name || "VelociCAT"}
-                      </h3>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {hasMedal ? (
-                        <LaurelBadge position={displayPos} size={isFinal ? "lg" : "md"} />
-                      ) : !isFinal && displayPos != null ? (
-                        <div className="rounded-xl bg-gray-950 px-4 py-2 text-center font-black text-yellow-400">
-                          <div className="text-2xl font-black leading-tight">P{displayPos}</div>
-                        </div>
-                      ) : null}
-                    </div>
+          <p className="mt-1 text-xs text-gray-500">
+            Tots els temps tram a tram queden arxivats dins la fitxa de cada esdeveniment.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {recentEvents.map((ev) => {
+              const cardContent = (
+                <article className="flex h-full flex-col justify-between rounded-xl border border-gray-200 bg-gray-50 p-4 transition hover:border-gray-950 hover:bg-white hover:shadow-sm">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-red-600">
+                      Prova finalitzada
+                    </span>
+                    <h3 className="mt-1 text-base font-black italic uppercase text-gray-950">
+                      {ev.eventName}
+                    </h3>
                   </div>
-
-                  {item.message && (
-                    <p
-                      className={`mt-3 whitespace-pre-wrap ${
-                        isFinal ? "text-gray-900 text-sm font-bold" : "text-gray-700 text-sm font-medium"
-                      }`}
-                    >
-                      {item.message}
-                    </p>
-                  )}
-
-                  {(item.time || item.gap) && (
-                    <div
-                      className={`mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3 font-bold ${
-                        isFinal ? "text-xs text-gray-500" : "text-sm text-gray-600"
-                      }`}
-                    >
-                      {item.time && (
-                        <span className="font-mono">
-                          ⏱️ {isFinal ? "Temps acumulat:" : "Temps:"}{" "}
-                          <b className={isFinal ? "text-gray-700" : "text-gray-950"}>{item.time}</b>
-                        </span>
-                      )}
-                      {item.gap && (
-                        <span className="font-mono text-gray-500">
-                          Diferència: <b className="text-gray-700">{item.gap}</b>
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <p className="mt-3 text-xs text-gray-400">
-                    {new Date(item.created_at).toLocaleString("ca-ES", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                      timeZone: "Europe/Madrid",
-                    })}
-                  </p>
+                  <div className="mt-3 flex items-center justify-between text-xs font-bold text-gray-500">
+                    <span>{ev.stageCount} registres arxivats</span>
+                    <span className="text-red-600">Veure temps &rarr;</span>
+                  </div>
                 </article>
               );
-            })}
-          </div>
-        ) : (
-          <div className="mt-6 rounded-2xl border-2 border-dashed border-gray-300 p-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-2xl">
-              🏁
-            </div>
-            <h3 className="mt-4 text-xl font-black text-gray-900">
-              Ara mateix no hi ha cap seguiment en directe actiu
-            </h3>
-            <p className="mt-2 text-sm text-gray-500 max-w-md mx-auto">
-              Quan l&apos;equip estigui competint i el cronometratge oficial s&apos;actualitzi, veuràs els temps tram a tram aquí automàticament sense haver de refrescar.
-            </p>
-          </div>
-        )}
-      </div>
 
-      {/* Històric d'actualitzacions arxivades */}
-      {recent.length > 0 && (
-        <div className="mt-14 border-t pt-10">
-          <h2 className="text-xl font-black uppercase text-gray-800">
-            Últimes actualitzacions d&apos;etapes anteriors
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {recent.map((item) => (
-              <article key={item.id} className="rounded-xl bg-gray-100 p-4 border border-gray-200">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase text-red-600">
-                    {item.rally_events?.name || "Rally"}
-                  </span>
-                  {item.stage && (
-                    <span className="text-xs font-bold text-gray-700 font-mono">{item.stage}</span>
-                  )}
-                </div>
-                <p className="mt-2 text-sm text-gray-800 font-medium">
-                  {item.message || item.drivers?.name || "Actualització de tram"}
-                </p>
-                <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
-                  <span>{item.time ? `⏱️ ${item.time}` : ""}</span>
-                  <span>
-                    {new Date(item.created_at).toLocaleDateString("ca-ES", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </span>
-                </div>
-              </article>
-            ))}
+              return ev.eventId ? (
+                <Link key={ev.eventId} href={`/rallys/${ev.eventId}`}>
+                  {cardContent}
+                </Link>
+              ) : (
+                <div key={ev.eventName}>{cardContent}</div>
+              );
+            })}
           </div>
         </div>
       )}

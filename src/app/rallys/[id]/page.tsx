@@ -55,7 +55,7 @@ export default async function Page({ params }: Props) {
       .select("id,stage,position,category_position,time,gap,message,is_live,created_at,drivers(name)")
       .eq("event_id", eventId)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(200),
     supabase
       .from("rally_results")
       .select("*,driver:drivers!driver_id(name),copilot:drivers!copilot_id(name),rally_cars(model)")
@@ -142,6 +142,7 @@ export default async function Page({ params }: Props) {
           <Reveal variant="left">
             <EventLivePanel
               eventId={eventId}
+              eventName={e.name}
               isPastEvent={isPastEvent}
               initialLive={liveActive}
               initialArchived={liveArchived}

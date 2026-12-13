@@ -1,7 +1,7 @@
 import { CSSProperties } from "react";
 import type { Metadata } from "next";
 import PageShell from "../../components/PageShell";
-import LiveFeedClient, { LiveItem } from "../../components/LiveFeedClient";
+import LiveFeedClient, { ActiveTrackingInfo, LiveItem } from "../../components/LiveFeedClient";
 import { supabase } from "../../utils/supabase";
 
 export const revalidate = 15;
@@ -18,23 +18,47 @@ export const metadata: Metadata = {
 };
 
 export default async function LivePage() {
-  const [activeResult, recentResult] = await Promise.all([
+  const [activeResult, recentResult, trackingResult] = await Promise.all([
     supabase
       .from("live_updates")
       .select("*,rally_events(name),drivers(name)")
       .eq("is_live", true)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(200),
     supabase
       .from("live_updates")
       .select("*,rally_events(name),drivers(name)")
       .eq("is_live", false)
       .order("created_at", { ascending: false })
-      .limit(10),
+      .limit(60),
+    supabase
+      .from("live_tracking_sessions")
+      .select("event_id,pde_event_title,last_synced_at,last_sync_summary,rally_events(name)")
+      .eq("is_active", true)
+      .order("updated_at", { ascending: false })
+      .limit(1),
   ]);
 
   const initialActive = (activeResult.data || []) as unknown as LiveItem[];
   const initialRecent = (recentResult.data || []) as unknown as LiveItem[];
+
+  let initialTracking: ActiveTrackingInfo | null = null;
+  if (!trackingResult.error && trackingResult.data && trackingResult.data[0]) {
+    const row = trackingResult.data[0] as unknown as {
+      event_id: number;
+      pde_event_title?: string | null;
+      last_synced_at?: string | null;
+      last_sync_summary?: string | null;
+      rally_events?: { name?: string | null } | Array<{ name?: string | null }> | null;
+    };
+    const ev = Array.isArray(row.rally_events) ? row.rally_events[0] : row.rally_events;
+    initialTracking = {
+      eventId: Number(row.event_id),
+      eventName: ev?.name?.trim() || row.pde_event_title?.trim() || "Rally en directe",
+      lastSyncedAt: row.last_synced_at || null,
+      lastSyncSummary: row.last_sync_summary || null,
+    };
+  }
 
   return (
     <PageShell>
@@ -62,12 +86,16 @@ export default async function LivePage() {
             style={{ "--vc-delay": "170ms" } as CSSProperties}
             className="vc-hero-up mt-4 max-w-2xl text-lg text-gray-600"
           >
-            Seguiment en temps real de les etapes i trams disputats per l&apos;equip VelociCAT. La informació es refresca automàticament sense necessitat de recarregar la pàgina.
+            Seguiment automàtic en temps real, tram a tram, de tots els pilots de VelociCAT. La informació s&apos;actualitza sola sense haver de recarregar la pàgina.
           </p>
         </div>
 
         <div style={{ "--vc-delay": "220ms" } as CSSProperties} className="vc-hero-up mt-10">
-          <LiveFeedClient initialActive={initialActive} initialRecent={initialRecent} />
+          <LiveFeedClient
+            initialActive={initialActive}
+            initialRecent={initialRecent}
+            initialTracking={initialTracking}
+          />
         </div>
       </section>
     </PageShell>

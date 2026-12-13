@@ -960,7 +960,18 @@ export default function AdminPage() {
     try {
       const { error: err } = await supabase.from("live_updates").update({ is_live: false }).eq("is_live", true);
       if (err) throw err;
-      setSuccessMsg(`S'han arxivat correctament els ${activeRows.length} trams. El rally ha quedat marcat com a finalitzat.`);
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (s?.access_token) {
+        await fetch("/api/live-sync", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${s.access_token}`,
+          },
+          body: JSON.stringify({ action: "stop" }),
+        }).catch(() => null);
+      }
+      setSuccessMsg(`S'han arxivat correctament els ${activeRows.length} trams i s'ha aturat el seguiment automàtic.`);
       carregarCmsRows("live");
     } catch (e: any) {
       setError("Error arxivant els trams: " + e.message);
@@ -1748,6 +1759,10 @@ export default function AdminPage() {
                 drivers={relations.drivers}
                 liveRows={cmsRows}
                 onRefresh={() => carregarCmsRows("live")}
+                onOpenConsolidar={(evId) => {
+                  setConsolidarEventId(evId ?? relations.events[0]?.id ?? null);
+                  setMostrarModalConsolidar(true);
+                }}
                 onSuccess={(msg) => setSuccessMsg(msg)}
                 onError={(msg) => setError(msg)}
               />
@@ -2469,29 +2484,28 @@ function RallyLiveGuideModal({ onClose }: { onClose: () => void }) {
     },
     {
       num: "02",
-      title: "Durant el rally · Publicar trams i classificació (PDE-Racing, URL o Manual)",
+      title: "Al principi del rally · Activar i oblidar (1 sol clic)",
       points: [
-        "Mode PDE-Racing (recomanat per a Catalunya): tria la prova a la pestanya «🏁 PDE-Racing (Directe)» (o enganxa https://www.pde-racing.com/home.php#). Prem «✨ Detectar pilots de VelociCAT» per marcar automàticament tots els pilots de l'equip que hi corren, o marca'ls manualment amb les caselles.",
-        "En prémer «Analitzar i extreure temps ara», l'extractor obté en una sola passada TOTS els trams cronometrats + la Classificació Final de tots els pilots marcats, prioritzant sempre la posició de la seva categoria.",
-        "Altres webs oficials (Fotomotor, TiemposOnline, etc.): enganxa la URL a la pestanya «🌐 Altra URL Oficial» o fes servir el Pla B («📋 Enganxar taula/text») copiant el text del navegador.",
-        "Auto-escaneig: activa «Auto-escanejar cada 2 min» perquè re-analitzi tots els pilots marcats automàticament. Si marques també «Publicar nous automàticament», cada tram nou i l'actualització de la classificació es publicaran sols.",
-        "Mode Manual: prem «+ Crear Rally LIVE» per publicar un tram, incidència o comentari ràpid a mà.",
+        "Tria el rally del calendari, selecciona la prova a la pestanya «🏁 PDE-Racing (Directe)» i prem «✨ Detectar pilots de VelociCAT» (o marca'ls manualment amb les caselles).",
+        "Prem «🚀 Activar seguiment automàtic»: a partir d'aquest moment ja pots tancar aquesta pàgina i el navegador.",
+        "Cada vegada que PDE-Racing publiqui un tram nou (TC1, TC2…) o actualitzi la classificació, el servidor el publicarà automàticament al web agrupat per trams.",
+        "Si alguna prova no és a PDE-Racing, sempre tens disponibles les pestanyes «🌐 Altra URL Oficial», «📋 Enganxar taula/text (Pla B)» i «+ Crear Rally LIVE» manual.",
       ],
     },
     {
       num: "03",
-      title: "On es veu el directe al web públic?",
+      title: "On es veuen els temps al web públic?",
       points: [
-        "Mentre hi hagi com a mínim un tram marcat com a «Directe actiu (LIVE)», s'activa automàticament a 3 llocs: el bàner vermell superior de tota la web, la pàgina /live (autorefresc cada 20 s) i el bloc «En directe» dins la fitxa del rally (/rallys/[id], també cada 20 s).",
+        "Durant el rally: al bàner vermell superior, a /live i dins la fitxa de la prova (/rallys/[id]), tots els temps agrupats per tram (TC1 → TC2 → … → Classificació Provisional / Resultats Finals).",
+        "En acabar el rally: tots els temps tram per tram queden guardats permanentment dins la fitxa del rally (/rallys/[id]). A /pilots només apareixen els podis 1r, 2n i 3r amb medalla oficial un cop confirmis els resultats finals.",
       ],
     },
     {
       num: "04",
-      title: "En acabar la cursa · Tancar directe i passar a Palmarès",
+      title: "Al final del rally · Confirmar i publicar resultats finals",
       points: [
-        "Prem «Consolidar a Resultats» (o «Finalitzar Rally» → Acceptar): l'assistent agafa automàticament el resultat de «Classificació Final» (o l'últim tram) de cada pilot.",
-        "En confirmar, els podis (1r, 2n i 3r) apareixeran automàticament amb la seva medalla oficial a la targeta del pilot (/pilots) i a la fitxa del rally (/rallys/[id]).",
-        "Els trams del directe queden arxivats (el bàner vermell desapareix de la web i la fitxa del rally conserva el resum tram a tram).",
+        "Torna a /admin → Rally LIVE i prem «🏁 Finalitzar i publicar resultats finals»: el sistema fa una última comprovació automàtica contra PDE-Racing i preomple cada pilot amb la seva Classificació Final.",
+        "En confirmar: s'atura el seguiment automàtic, els trams queden arxivats dins la fitxa de l'esdeveniment i els podis (1r, 2n i 3r) es publiquen automàticament amb la seva medalla a /pilots i a /rallys/[id].",
       ],
     },
   ];
@@ -2615,6 +2629,21 @@ function ConsolidarResultatsModal({
     const carregarTrams = async () => {
       setLoading(true);
       try {
+        // Si aquesta prova té seguiment automàtic actiu, fem 1 última sincronització abans de llegir els resultats finals
+        const {
+          data: { session: authSession },
+        } = await supabase.auth.getSession();
+        if (authSession?.access_token) {
+          await fetch("/api/live-sync", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${authSession.access_token}`,
+            },
+            body: JSON.stringify({ action: "sync", eventId: selectedEventId }),
+          }).catch(() => null);
+        }
+
         const { data, error } = await supabase
           .from("live_updates")
           .select("*,drivers(id,name,car_id,role)")
@@ -2766,6 +2795,20 @@ function ConsolidarResultatsModal({
           .from("live_updates")
           .update({ is_live: false })
           .eq("event_id", Number(selectedEventId));
+
+        const {
+          data: { session: authSession },
+        } = await supabase.auth.getSession();
+        if (authSession?.access_token) {
+          await fetch("/api/live-sync", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${authSession.access_token}`,
+            },
+            body: JSON.stringify({ action: "stop", eventId: Number(selectedEventId) }),
+          }).catch(() => null);
+        }
       }
 
       onRefreshLive();
@@ -3074,6 +3117,7 @@ function LiveSyncStation({
   drivers,
   liveRows,
   onRefresh,
+  onOpenConsolidar,
   onSuccess,
   onError,
 }: {
@@ -3081,6 +3125,7 @@ function LiveSyncStation({
   drivers: Option[];
   liveRows: Row[];
   onRefresh: () => void;
+  onOpenConsolidar: (eventId: number | null) => void;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
 }) {
@@ -3094,6 +3139,26 @@ function LiveSyncStation({
   const [timingUrl, setTimingUrl] = useState("https://www.pde-racing.com/home.php#");
   const [rawText, setRawText] = useState("");
   const [inputMode, setInputMode] = useState<"pde" | "url" | "text">("pde");
+
+  // Estat de seguiment automàtic persistent ("activar i oblidar")
+  const [activeSession, setActiveSession] = useState<{
+    id: number;
+    event_id: number;
+    source_mode: string;
+    source_url: string | null;
+    pde_event_id: number | null;
+    pde_event_title: string | null;
+    pde_category_mode: string | null;
+    driver_ids: number[];
+    is_active: boolean;
+    last_synced_at: string | null;
+    last_sync_summary: string | null;
+    last_error: string | null;
+    rally_events?: { name?: string | null } | Array<{ name?: string | null }> | null;
+  } | null>(null);
+  const [serviceRoleConfigured, setServiceRoleConfigured] = useState<boolean | null>(null);
+  const [trackingTableMissing, setTrackingTableMissing] = useState(false);
+  const [trackingBusy, setTrackingBusy] = useState(false);
 
   // Estats específics per a PDE-Racing
   const [pdeCatalog, setPdeCatalog] = useState<
@@ -3120,13 +3185,173 @@ function LiveSyncStation({
   const [detectedStages, setDetectedStages] = useState<any[]>([]);
   const [selectedStages, setSelectedStages] = useState<Record<string, boolean>>({});
   const [extractSource, setExtractSource] = useState<string>("");
-  const [autoSync, setAutoSync] = useState(false);
-  const [autoPublish, setAutoPublish] = useState(false);
-  const [countdown, setCountdown] = useState(120);
   const [importing, setImporting] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const wasManualCancelRef = useRef(false);
   const hasInitDriversRef = useRef(false);
+
+  const loadTrackingStatus = useCallback(async () => {
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+
+      const res = await fetch("/api/live-sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ action: "status" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setTrackingTableMissing(Boolean(data.tableMissing));
+        setServiceRoleConfigured(Boolean(data.serviceRoleConfigured));
+        setActiveSession(data.activeSession || null);
+      }
+    } catch {
+      // Silenciós
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTrackingStatus();
+  }, [loadTrackingStatus]);
+
+  const activateAutoTracking = useCallback(async () => {
+    if (selectedEventId === "") {
+      onError("Selecciona primer el rally del calendari.");
+      return;
+    }
+    if (selectedDriverIds.length === 0) {
+      onError("Marca com a mínim un pilot per rastrejar (o prem «Detectar pilots de VelociCAT»).");
+      return;
+    }
+
+    setTrackingBusy(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Cal tenir la sessió iniciada.");
+
+      const selectedPdeObj = pdeCatalog.find((e) => e.id === Number(pdeEventId));
+      const res = await fetch("/api/live-sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: "activate",
+          eventId: Number(selectedEventId),
+          sourceMode: inputMode === "url" ? "url" : "pde",
+          sourceUrl:
+            inputMode === "url" ? timingUrl.trim() : "https://www.pde-racing.com/home.php#",
+          pdeEventId: pdeEventId !== "" ? Number(pdeEventId) : null,
+          pdeEventTitle: selectedPdeObj?.title || null,
+          pdeCategoryMode,
+          driverIds: selectedDriverIds,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data?.tableMissing) setTrackingTableMissing(true);
+        throw new Error(data?.error || "No s'ha pogut activar el seguiment automàtic.");
+      }
+
+      setTrackingTableMissing(false);
+      setServiceRoleConfigured(Boolean(data.serviceRoleConfigured));
+      setActiveSession(data.activeSession || null);
+      onRefresh();
+
+      if (data.syncError) {
+        onError(`Seguiment activat, però la primera comprovació ha donat avís: ${data.syncError}`);
+      } else {
+        onSuccess(
+          `Seguiment automàtic ACTIVAT! ${data.syncResult?.summary ? `${data.syncResult.summary}. ` : ""}Ja pots tancar aquesta pantalla: cada tram nou es publicarà sol fins que entris a confirmar els resultats finals.`
+        );
+      }
+    } catch (err: any) {
+      onError(err?.message || "Error activant el seguiment automàtic.");
+    } finally {
+      setTrackingBusy(false);
+    }
+  }, [
+    selectedEventId,
+    selectedDriverIds,
+    pdeCatalog,
+    pdeEventId,
+    inputMode,
+    timingUrl,
+    pdeCategoryMode,
+    onRefresh,
+    onSuccess,
+    onError,
+  ]);
+
+  const syncActiveTrackingNow = useCallback(async () => {
+    setTrackingBusy(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Cal tenir la sessió iniciada.");
+
+      const res = await fetch("/api/live-sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          action: "sync",
+          eventId: activeSession?.event_id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "No s'ha pogut sincronitzar ara.");
+
+      setActiveSession(data.activeSession || null);
+      onRefresh();
+      onSuccess(data.syncResult?.summary || "Sincronització completada.");
+    } catch (err: any) {
+      onError(err?.message || "Error sincronitzant el directe.");
+    } finally {
+      setTrackingBusy(false);
+    }
+  }, [activeSession, onRefresh, onSuccess, onError]);
+
+  const stopAutoTracking = useCallback(async () => {
+    if (!window.confirm("Vols aturar el seguiment automàtic en segon pla?")) return;
+    setTrackingBusy(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Cal tenir la sessió iniciada.");
+
+      const res = await fetch("/api/live-sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ action: "stop", eventId: activeSession?.event_id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "No s'ha pogut aturar el seguiment.");
+
+      setActiveSession(null);
+      onSuccess("Seguiment automàtic aturat.");
+    } catch (err: any) {
+      onError(err?.message || "Error aturant el seguiment.");
+    } finally {
+      setTrackingBusy(false);
+    }
+  }, [activeSession, onSuccess, onError]);
 
   const getStageSelectionKey = useCallback(
     (st: { driverId?: number | null; driverName?: string; stage: string }) =>
@@ -3145,7 +3370,6 @@ function LiveSyncStation({
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setLoading(false);
-    setAutoSync(false);
   }, []);
 
   const discardDetectedStages = useCallback(() => {
@@ -3475,7 +3699,6 @@ function LiveSyncStation({
           );
 
           const newMap: Record<string, boolean> = {};
-          const brandNewStages: any[] = [];
           data.stages.forEach((st: any) => {
             const key = getStageSelectionKey(st);
             const existingRow = liveRows.find((r) => matchesLiveStage(r, st));
@@ -3483,9 +3706,7 @@ function LiveSyncStation({
               st.entry_type === "final" &&
               existingRow &&
               (existingRow.category_position !== st.category_position || existingRow.time !== st.time);
-            const shouldSelect = !existingRow || Boolean(isChangedFinal);
-            newMap[key] = shouldSelect;
-            if (shouldSelect) brandNewStages.push(st);
+            newMap[key] = !existingRow || Boolean(isChangedFinal);
           });
           setSelectedStages(newMap);
 
@@ -3497,11 +3718,7 @@ function LiveSyncStation({
             }
           }
 
-          if (isAuto && autoPublish && brandNewStages.length > 0 && selectedEventId !== "") {
-            const publishedCount = await upsertStagesToSupabase(brandNewStages);
-            onSuccess(`Auto-sync: publicats ${publishedCount} registres nous automàticament al Rally LIVE!`);
-            onRefresh();
-          } else if (!isAuto) {
+          if (!isAuto) {
             if (data.stages.length > 0) {
               const uniqueDriversFound = new Set(
                 data.stages.map((s: any) => s.driverName || String(s.driverId || ""))
@@ -3555,43 +3772,12 @@ function LiveSyncStation({
       liveRows,
       getStageSelectionKey,
       matchesLiveStage,
-      autoPublish,
-      upsertStagesToSupabase,
       pdeEventId,
       pdeCategoryMode,
-      onRefresh,
       onSuccess,
       onError,
     ]
   );
-
-  // Timer per a auto-sync cada 120 segons (2 minuts) dins el callback del temporitzador
-  const extractRef = useRef(extractTimes);
-  const countdownRef = useRef(120);
-  useEffect(() => {
-    extractRef.current = extractTimes;
-  }, [extractTimes]);
-
-  useEffect(() => {
-    if (!autoSync) {
-      countdownRef.current = 120;
-      return;
-    }
-
-    countdownRef.current = 120;
-    const interval = setInterval(() => {
-      if (countdownRef.current <= 1) {
-        countdownRef.current = 120;
-        setCountdown(120);
-        void extractRef.current(true);
-      } else {
-        countdownRef.current -= 1;
-        setCountdown(countdownRef.current);
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [autoSync]);
 
   // Importar trams seleccionats a Supabase
   const importStages = async () => {
@@ -3623,7 +3809,7 @@ function LiveSyncStation({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            {loading || autoSync || liveRows.some((r) => r.is_live) ? (
+            {activeSession || loading || liveRows.some((r) => r.is_live) ? (
               <span className="flex h-3 w-3 items-center justify-center">
                 <span className="h-2.5 w-2.5 animate-ping rounded-full bg-red-500 opacity-75" />
                 <span className="relative h-2 w-2 rounded-full bg-red-600" />
@@ -3632,49 +3818,109 @@ function LiveSyncStation({
               <span className="h-2.5 w-2.5 rounded-full bg-gray-500" />
             )}
             <span className="text-xs font-black uppercase tracking-wider text-yellow-400">
-              Sincronitzador Automàtic de Temps
+              Seguiment Automàtic de Rally LIVE
             </span>
           </div>
-          <h2 className="text-2xl font-black italic uppercase mt-1">Live Timing Extractor</h2>
+          <h2 className="text-2xl font-black italic uppercase mt-1">Activar i Oblidar · PDE-Racing</h2>
           <p className="text-xs text-gray-400 mt-0.5">
-            Connexió directa amb <b>PDE-Racing</b> (pde-racing.com) o qualsevol web oficial de cronometratge: extreu cada tram i la posició final de categoria.
+            Activa el seguiment un sol cop al principi del rally: cada tram nou (TC1, TC2…) i el resultat final es publiquen sols fins que entris a confirmar-los.
           </p>
         </div>
 
-        {/* Toggle Auto-Sync */}
-        <div className="flex flex-wrap items-center gap-3 bg-gray-900 px-4 py-2 rounded-xl border border-gray-800">
-          <label className="flex items-center gap-2 text-xs font-bold cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={autoSync}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setAutoSync(next);
-                countdownRef.current = 120;
-                setCountdown(120);
-              }}
-              className="h-4 w-4 rounded accent-yellow-400 cursor-pointer"
-            />
-            <span>Auto-escanejar cada 2 min</span>
-          </label>
-          {autoSync && (
-            <>
-              <span className="rounded bg-yellow-400 px-2 py-0.5 font-mono text-[11px] font-black text-gray-950">
-                {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
-              </span>
-              <label className="flex items-center gap-1.5 border-l border-gray-700 pl-3 text-[11px] font-bold text-gray-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoPublish}
-                  onChange={(e) => setAutoPublish(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded accent-green-400 cursor-pointer"
-                />
-                <span>Publicar nous automàticament</span>
-              </label>
-            </>
+        <div className="flex items-center gap-2">
+          {activeSession ? (
+            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-3.5 py-1.5 text-xs font-black uppercase text-emerald-300">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+              Seguiment actiu en segon pla
+            </span>
+          ) : (
+            <span className="rounded-full bg-gray-800 px-3.5 py-1.5 text-xs font-bold uppercase text-gray-400">
+              Sense seguiment actiu
+            </span>
           )}
         </div>
       </div>
+
+      {/* AVÍS SI FALTA EXECUTAR SQL O CONFIGURAR SERVICE ROLE KEY */}
+      {trackingTableMissing && (
+        <div className="rounded-xl border border-red-500/50 bg-red-950/60 p-4 text-xs text-red-100">
+          <b>⚠️ Falta crear la taula a Supabase:</b> executa el fitxer{" "}
+          <code>supabase/live-tracking-sessions.sql</code> a Supabase → SQL Editor per activar el seguiment persistent en segon pla.
+        </div>
+      )}
+
+      {serviceRoleConfigured === false && !trackingTableMissing && (
+        <div className="rounded-xl border border-yellow-400/50 bg-yellow-500/10 p-4 text-xs text-yellow-100">
+          <b>ℹ️ Falta una variable d&apos;entorn per al mode sense pestanya oberta:</b> afegeix{" "}
+          <code>SUPABASE_SERVICE_ROLE_KEY</code> a Vercel (Settings → Environment Variables) i fes Redeploy perquè els temps s&apos;actualitzin sols en segon pla encara que tanquis <code>/admin</code>.
+        </div>
+      )}
+
+      {/* BÀNER DE SESSIÓ ACTIVA EN SEGON PLA */}
+      {activeSession && (
+        <div className="rounded-xl border-2 border-emerald-400/60 bg-gradient-to-r from-emerald-950/70 via-gray-900 to-gray-900 p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-emerald-500 px-2 py-0.5 text-[10px] font-black uppercase text-gray-950">
+                  ACTIU
+                </span>
+                <h3 className="text-lg font-black uppercase italic text-white">
+                  {(Array.isArray(activeSession.rally_events)
+                    ? activeSession.rally_events[0]?.name
+                    : activeSession.rally_events?.name) ||
+                    events.find((e) => e.id === Number(activeSession.event_id))?.label ||
+                    `Rally #${activeSession.event_id}`}
+                </h3>
+              </div>
+              <p className="text-xs text-gray-300">
+                Font: <b className="text-yellow-300">{activeSession.pde_event_title || "PDE-Racing"}</b> ·{" "}
+                <b>{(activeSession.driver_ids || []).length}</b>{" "}
+                {(activeSession.driver_ids || []).length === 1 ? "pilot rastrejat" : "pilots rastrejats"}
+                {activeSession.last_synced_at
+                  ? ` · Última comprovació: ${new Date(activeSession.last_synced_at).toLocaleTimeString("ca-ES", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}`
+                  : ""}
+              </p>
+              {activeSession.last_sync_summary && (
+                <p className="text-xs font-bold text-emerald-300">✓ {activeSession.last_sync_summary}</p>
+              )}
+              {activeSession.last_error && (
+                <p className="text-xs font-bold text-red-300">⚠️ {activeSession.last_error}</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={trackingBusy}
+                onClick={() => void syncActiveTrackingNow()}
+                className="rounded-lg bg-gray-800 border border-gray-700 px-3.5 py-2 text-xs font-black uppercase text-white transition hover:bg-gray-700 disabled:opacity-50"
+              >
+                {trackingBusy ? "Sincronitzant..." : "🔄 Sincronitzar ara"}
+              </button>
+              <button
+                type="button"
+                disabled={trackingBusy}
+                onClick={() => onOpenConsolidar(Number(activeSession.event_id))}
+                className="rounded-lg bg-yellow-400 px-4 py-2 text-xs font-black uppercase text-red-800 shadow transition hover:bg-yellow-300 disabled:opacity-50"
+              >
+                🏁 Finalitzar i publicar resultats finals
+              </button>
+              <button
+                type="button"
+                disabled={trackingBusy}
+                onClick={() => void stopAutoTracking()}
+                className="rounded-lg bg-red-600/20 border border-red-500/50 px-3 py-2 text-xs font-black uppercase text-red-300 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
+              >
+                ⏹ Aturar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* CONFIGURACIÓ DE RALLY I PILOTS A RASTREJAR */}
       <div className="space-y-4">
@@ -3943,24 +4189,57 @@ function LiveSyncStation({
         )}
       </div>
 
-      {/* BOTÓ D'ACCIÓ PRINCIPAL + CANCEL·LAR */}
+      {/* BOTÓ D'ACCIÓ PRINCIPAL: ACTIVAR SEGUIMENT AUTOMÀTIC + PREVISUALITZACIÓ MANUAL */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div className="flex flex-wrap items-center gap-2.5">
+          {(inputMode === "pde" || (inputMode === "url" && /pde-racing\.com/i.test(timingUrl))) && (
+            <button
+              type="button"
+              disabled={trackingBusy || loading}
+              onClick={() => void activateAutoTracking()}
+              className="rounded-lg bg-yellow-400 px-6 py-2.5 font-black uppercase text-red-800 hover:bg-yellow-300 transition shadow-lg hover:-translate-y-0.5 disabled:opacity-50 flex items-center gap-2"
+            >
+              {trackingBusy ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-red-800 border-t-transparent" />
+                  <span>Activant i sincronitzant...</span>
+                </>
+              ) : (
+                <>
+                  <span>🚀</span>
+                  <span>
+                    {activeSession && Number(activeSession.event_id) === Number(selectedEventId)
+                      ? "Actualitzar configuració de seguiment"
+                      : "Activar seguiment automàtic"}
+                  </span>
+                </>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
-            disabled={loading}
+            disabled={loading || trackingBusy}
             onClick={() => extractTimes(false)}
-            className="rounded-lg bg-yellow-400 px-6 py-2.5 font-black uppercase text-gray-950 hover:bg-yellow-500 transition shadow-lg hover:-translate-y-0.5 disabled:opacity-50 flex items-center gap-2"
+            className={`rounded-lg px-5 py-2.5 font-black uppercase transition disabled:opacity-50 flex items-center gap-2 ${
+              inputMode === "pde" || (inputMode === "url" && /pde-racing\.com/i.test(timingUrl))
+                ? "border border-gray-700 bg-gray-800 text-xs text-gray-200 hover:bg-gray-700"
+                : "bg-yellow-400 text-sm text-gray-950 hover:bg-yellow-500 shadow-lg"
+            }`}
           >
             {loading ? (
               <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-950 border-t-transparent" />
-                <span>Analitzant i extreient temps...</span>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <span>Analitzant temps...</span>
               </>
             ) : (
               <>
                 <span>🔍</span>
-                <span>Analitzar i extreure temps ara</span>
+                <span>
+                  {inputMode === "pde" || (inputMode === "url" && /pde-racing\.com/i.test(timingUrl))
+                    ? "Només previsualitzar"
+                    : "Analitzar i extreure temps ara"}
+                </span>
               </>
             )}
           </button>

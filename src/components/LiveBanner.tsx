@@ -10,27 +10,48 @@ export default function LiveBanner({ initialLive }: { initialLive?: boolean }) {
 
   useEffect(() => {
     async function checkLive() {
-      const { data } = await supabase
-        .from("live_updates")
-        .select("id,stage,rally_events(name)")
-        .eq("is_live", true)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const [liveRes, trackRes] = await Promise.all([
+        supabase
+          .from("live_updates")
+          .select("id,stage,rally_events(name)")
+          .eq("is_live", true)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("live_tracking_sessions")
+          .select("event_id,pde_event_title,rally_events(name)")
+          .eq("is_active", true)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
-      if (data) {
+      const hasActiveTracking = Boolean(!trackRes.error && trackRes.data);
+
+      // Si hi ha seguiment automàtic actiu, disparem una comprovació silenciosa amb throttle (90s)
+      if (hasActiveTracking) {
+        void fetch("/api/live-sync", { cache: "no-store" }).catch(() => null);
+      }
+
+      if (liveRes.data || hasActiveTracking) {
         setIsLive(true);
-        const name = (data as any)?.rally_events?.name;
-        if (name) setEventName(name);
+        const liveEv = (liveRes.data as unknown as { rally_events?: { name?: string } | null })?.rally_events?.name;
+        const trackRow = trackRes.data as unknown as {
+          pde_event_title?: string | null;
+          rally_events?: { name?: string } | null;
+        } | null;
+        const resolvedName = liveEv || trackRow?.rally_events?.name || trackRow?.pde_event_title;
+        if (resolvedName) setEventName(resolvedName);
       } else {
         setIsLive(false);
       }
     }
 
-    checkLive();
+    void checkLive();
 
     // Comprovar periòdicament cada 45 segons si hi ha cursa en directe
-    const interval = setInterval(checkLive, 45000);
+    const interval = setInterval(() => void checkLive(), 45000);
     return () => clearInterval(interval);
   }, []);
 
