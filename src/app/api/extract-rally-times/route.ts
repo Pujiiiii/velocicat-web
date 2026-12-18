@@ -31,6 +31,7 @@ export type ExtractedStage = {
 type TargetDriver = {
   id?: number | null;
   name: string;
+  timingName?: string | null;
 };
 
 async function verifyAdminRequest(req: NextRequest): Promise<NextResponse | null> {
@@ -218,14 +219,17 @@ function heuristicRallyExtractor(
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
 
-  const nameParts = driver.name
-    ? normalizeName(driver.name)
+  const searchLabel = (driver.timingName?.trim() || driver.name || "").replace(/_/g, " ");
+  const nameParts = searchLabel
+    ? normalizeName(searchLabel)
+        .replace(/[^a-z0-9\s]/g, " ")
         .split(/\s+/)
         .map((p) => p.trim())
-        .filter((p) => p.length > 2)
+        .filter((p) => p.length >= 2)
     : [];
 
-  if (nameParts.length === 0) return [];
+  // Exigim nom + cognom (mínim 2 paraules) per evitar coincidències només pel cognom
+  if (nameParts.length < 2) return [];
 
   let currentStage = "TC1";
   let currentEntryType: "stage" | "final" = "stage";
@@ -249,10 +253,10 @@ function heuristicRallyExtractor(
       }
     }
 
-    const allMatch = nameParts.every((part) => new RegExp(`\\b${escapeRegex(part)}\\b`, "i").test(normLine));
-    const surname = nameParts[nameParts.length - 1];
-    const matchesDriver =
-      allMatch || (surname.length >= 4 && new RegExp(`\\b${escapeRegex(surname)}\\b`, "i").test(normLine));
+    const normLineClean = normLine.replace(/_/g, " ");
+    const matchesDriver = nameParts.every((part) =>
+      new RegExp(`\\b${escapeRegex(part)}\\b`, "i").test(normLineClean)
+    );
 
     if (matchesDriver) {
       const stageKey = currentStage.toUpperCase();
@@ -317,21 +321,25 @@ async function aiRallyExtractor(
   rallyName?: string
 ): Promise<ExtractedStage[] | null> {
   const driversListText = drivers
-    .map((d, idx) => `${idx + 1}. "${d.name}" (driverId: ${d.id ?? "null"})`)
+    .map((d, idx) => {
+      const searchName = d.timingName?.trim() || d.name;
+      return `${idx + 1}. Cercar EXACTAMENT com "${searchName}" -> retornar driverId: ${d.id ?? "null"}, driverName: "${d.name}"`;
+    })
     .join("\n");
 
   const prompt = `Ets un assistent especialitzat en dades de cronometratge de rallys.
 Tens a continuació el text net o taules HTML d'una pàgina oficial de temps en directe d'un rally.
 
-Pilots a cercar (cerca TOTS els que apareguin pel seu nom):
+Pilots a cercar (només coincidència EXACTA de nom + cognom complets):
 ${driversListText}
 
 Rally: "${rallyName || ""}"
 
 OBJECTIU CRÍTIC:
-1. Per a CADA pilot trobat, extreu TOTS els trams cronometrats individuals (TC1, TC2, TC3, Manga 1, etc.) amb "entry_type": "stage", temps de tram i posició dins la seva categoria/classe/trofeu.
+1. Per a CADA pilot trobat amb coincidència EXACTA de nom i cognom complets (pilot o copilot), extreu TOTS els trams cronometrats individuals (TC1, TC2, TC3, Manga 1, etc.) amb "entry_type": "stage", temps de tram i posició dins la seva categoria/classe/trofeu.
 2. Extreu TAMBÉ la classificació final o provisional acumulada com un element addicional amb "stage": "Classificació Final" (o "Classificació Provisional") i "entry_type": "final".
 3. MOLT IMPORTANT: La posició que ens importa és SEMPRE la de la categoria/classe/trofeu ("category_position"), NO la general scratch. Omple "category_position" i deixa "position" a null. No escriguis "de categoria" al missatge.
+4. ESTRICTE (SENSE FALSOS POSITIUS): MAI assignis un temps a un pilot si només coincideix el cognom (p. ex., mai confondre "Eric Banús" amb "Laura Banús", ni "Francisco Garcia" amb un altre pilot "Garcia"). Si el nom complet no hi apareix, no retornis cap registre per a aquell pilot.
 
 Retorna EXCLUSIVAMENT un array JSON vàlid amb aquesta estructura exacta, sense cap text ni bloc markdown al voltant:
 [
@@ -491,11 +499,17 @@ export async function GET(req: NextRequest) {
         );
       }
 
-      const { data: dbDrivers } = await supabase.from("drivers").select("id,name");
-      const knownDrivers = (dbDrivers || []).map((d: { id: number; name: string }) => ({
-        id: Number(d.id),
-        name: String(d.name || ""),
-      }));
+      let dbDriversRes = await supabase.from("drivers").select("id,name,timing_name");
+      if (dbDriversRes.error && /timing_name/i.test(dbDriversRes.error.message)) {
+        dbDriversRes = (await supabase.from("drivers").select("id,name")) as typeof dbDriversRes;
+      }
+      const knownDrivers = (dbDriversRes.data || []).map(
+        (d: { id: number; name: string; timing_name?: string | null }) => ({
+          id: Number(d.id),
+          name: String(d.name || ""),
+          timingName: d.timing_name ? String(d.timing_name).trim() : null,
+        })
+      );
 
       const [detection, eventMeta] = await Promise.all([
         detectPdeRacingVelocicatDrivers(targetEventId, knownDrivers),
@@ -552,7 +566,7 @@ export async function POST(req: NextRequest) {
       pdeCategoryMode,
     } = body;
 
-    // Normalitzem la llista de pilots a rastrejar (suporta selecció múltiple o un sol pilot)
+    // Normalitzem la llista de pilots a rastrejar (suporta selecció múltiple o un sol pilot + timingName)
     const targetDrivers: TargetDriver[] = [];
     if (Array.isArray(rawDrivers) && rawDrivers.length > 0) {
       for (const item of rawDrivers) {
@@ -560,11 +574,22 @@ export async function POST(req: NextRequest) {
           targetDrivers.push({
             id: item.id != null && Number.isInteger(Number(item.id)) ? Number(item.id) : null,
             name: item.name.trim(),
+            timingName:
+              typeof item.timingName === "string" && item.timingName.trim()
+                ? item.timingName.trim()
+                : null,
           });
         }
       }
     } else if (typeof driverName === "string" && driverName.trim()) {
-      targetDrivers.push({ id: null, name: driverName.trim() });
+      targetDrivers.push({
+        id: null,
+        name: driverName.trim(),
+        timingName:
+          typeof body.timingName === "string" && body.timingName.trim()
+            ? body.timingName.trim()
+            : null,
+      });
     }
 
     if (targetDrivers.length === 0) {

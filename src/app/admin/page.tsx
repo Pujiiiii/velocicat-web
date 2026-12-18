@@ -11,6 +11,7 @@ type Row = Record<string, any>;
 type Option = {
   id: number;
   label: string;
+  timingName?: string;
   eventType?: string;
   slug?: string;
   carId?: number;
@@ -193,7 +194,7 @@ export default function AdminPage() {
   const loadRelations = useCallback(async () => {
     const [eventsRes, driversRes, carsRes] = await Promise.all([
       supabase.from("rally_events").select("id,name,start_date,event_type").order("start_date", { ascending: false }),
-      supabase.from("drivers").select("id,name,slug,car_id,owned_car_ids,role").order("name"),
+      supabase.from("drivers").select("id,name,timing_name,slug,car_id,owned_car_ids,role").order("name"),
       supabase.from("rally_cars").select("id,model,fia_group").order("model"),
     ]);
 
@@ -214,6 +215,7 @@ export default function AdminPage() {
         return {
           id: Number(d.id),
           label: String(d.name),
+          timingName: d.timing_name ? String(d.timing_name).trim() : undefined,
           slug: d.slug ? String(d.slug) : undefined,
           carId: d.car_id ? Number(d.car_id) : undefined,
           ownedCarIds,
@@ -824,6 +826,7 @@ export default function AdminPage() {
       ],
       drivers: [
         "name",
+        "timing_name",
         "slug",
         "role",
         "bio",
@@ -897,6 +900,10 @@ export default function AdminPage() {
     }
 
     if (activeTab === "drivers") {
+      if ("timing_name" in clean) {
+        const trimmedTiming = typeof clean.timing_name === "string" ? clean.timing_name.trim() : "";
+        clean.timing_name = trimmedTiming.length > 0 ? trimmedTiming : null;
+      }
       if (Array.isArray(clean.owned_car_ids)) {
         const validIds = Array.from(
           new Set(
@@ -3813,7 +3820,11 @@ function LiveSyncStation({
         const targetDriversPayload = selectedDriverIds
           .map((id) => drivers.find((d) => d.id === id))
           .filter((d): d is Option => Boolean(d))
-          .map((d) => ({ id: d.id, name: d.label.trim() }));
+          .map((d) => ({
+            id: d.id,
+            name: d.label.trim(),
+            timingName: d.timingName?.trim() || null,
+          }));
 
         const isPdeUrlInput =
           inputMode === "url" && /pde-racing\.com/i.test(timingUrl.trim());
@@ -4191,7 +4202,14 @@ function LiveSyncStation({
                         onChange={() => toggleDriverSelection(d.id)}
                         className="h-3.5 w-3.5 rounded accent-yellow-400 cursor-pointer shrink-0"
                       />
-                      <span className="truncate">{d.label}</span>
+                      <span className="min-w-0 truncate">
+                        <span>{d.label}</span>
+                        {d.timingName && d.timingName.toLowerCase() !== d.label.trim().toLowerCase() && (
+                          <span className="ml-1.5 text-[10px] font-semibold text-yellow-300/80">
+                            (🔍 {d.timingName})
+                          </span>
+                        )}
+                      </span>
                     </span>
                     {wasDetected && (
                       <span className="shrink-0 rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-300">
@@ -4940,6 +4958,11 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             {row.championship ? ` · ${row.championship}` : ""}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {row.timing_name && (
+              <span className="inline-block rounded bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                🔍 Crono: {row.timing_name}
+              </span>
+            )}
             <span
               className={`inline-block px-2 py-0.5 rounded text-[10px] font-black uppercase ${row.published ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
                 }`}
@@ -5188,6 +5211,7 @@ function CmsEditor({
     ],
     drivers: [
       ["name", "Nom del pilot / membre", "input"],
+      ["timing_name", "Nom al cronometratge / Rally LIVE (opcional)", "input"],
       ["slug", "Adreça web curta (slug)", "input"],
       ["role", "Funció (Pilot, Copilot, Responsable Junior Team...)", "input"],
       ["owned_car_ids", "Vehicles en propietat (el ★ principal surt a la foto de la carta)", "multi-cars"],
@@ -5480,10 +5504,20 @@ function CmsEditor({
                   <input
                     required={required(name)}
                     type={type === "number" ? "number" : "text"}
+                    placeholder={
+                      tab === "drivers" && name === "timing_name"
+                        ? "Ex: Francisco Garcia (si a la targeta surt com Nino Garcia)"
+                        : undefined
+                    }
                     value={form[name] ?? ""}
                     onChange={(e) => setForm({ ...form, [name]: e.target.value })}
                     className="w-full rounded-lg border px-3 py-2 text-sm focus:border-red-600 focus:outline-none"
                   />
+                  {tab === "drivers" && name === "timing_name" && (
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      Omple-ho només si a les taules de temps (PDE-Racing, etc.) el pilot apareix amb un altre nom oficial. A la web pública (/pilots) es continuarà mostrant el nom principal.
+                    </p>
+                  )}
                 </>
               )}
             </div>

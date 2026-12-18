@@ -819,36 +819,38 @@ function matchesDriverTarget(
 ): number {
   if (!driverName || !driverName.trim()) return 0;
 
-  const queryTokens = normalizePersonText(driverName)
-    .split(" ")
-    .filter((t) => t.length >= 2);
+  const normQuery = normalizePersonText(driverName);
+  const queryTokens = normQuery.split(" ").filter((t) => t.length >= 2);
   if (queryTokens.length === 0) return 0;
 
   const scoreAgainst = (fullName: string, isPrimaryPilot: boolean): number => {
     const norm = normalizePersonText(fullName);
     if (!norm) return 0;
-    const words = norm.split(" ").filter(Boolean);
 
-    const exactMatches = queryTokens.filter((qt) => words.includes(qt));
-    if (exactMatches.length === queryTokens.length) {
-      return isPrimaryPilot ? 500 : 400;
+    // 1. Coincidència exacta completa (normalitzada sense accents ni guions baixos)
+    if (norm === normQuery) {
+      return isPrimaryPilot ? 600 : 500;
     }
 
-    const lastToken = queryTokens[queryTokens.length - 1];
-    const firstToken = queryTokens[0];
-    if (queryTokens.length >= 2 && words.includes(lastToken)) {
-      if (words.some((w) => w.startsWith(firstToken) || firstToken.startsWith(w))) {
-        return isPrimaryPilot ? 450 : 350;
-      }
-      if (lastToken.length >= 4) {
-        return isPrimaryPilot ? 200 : 150;
-      }
+    const words = norm.split(" ").filter((w) => w.length >= 2);
+    // Exigim com a mínim nom + cognom (2 paraules) a tots dos costats per evitar falsos positius per cognom sol
+    if (words.length < 2 || queryTokens.length < 2) {
+      return 0;
     }
 
-    if (queryTokens.length === 1 && words.includes(firstToken) && firstToken.length >= 4) {
-      return isPrimaryPilot ? 250 : 180;
+    // 2. Totes les paraules del nom buscat apareixen exactament senceres dins la mateixa persona
+    //    (ex: "Laura Banus" -> "LAURA_TATIANA BANUS" o "Laura_tatiana BANUS GARCIA")
+    if (queryTokens.every((qt) => words.includes(qt))) {
+      return isPrimaryPilot ? 550 : 450;
     }
 
+    // 3. Totes les paraules del candidat de cronometratge (nom + 1r cognom) apareixen dins del nom buscat
+    //    (ex: timing_name="Francisco Garcia Edo" -> "FRANCISCO GARCIA" a general.php)
+    if (words.every((w) => queryTokens.includes(w))) {
+      return isPrimaryPilot ? 520 : 420;
+    }
+
+    // Mai coincidència parcial ni només per cognom!
     return 0;
   };
 
@@ -923,7 +925,7 @@ function autoPickTrophyForDriver(
  */
 export async function detectPdeRacingVelocicatDrivers(
   eventId: number,
-  knownDrivers: Array<{ id: number; name: string }>
+  knownDrivers: Array<{ id: number; name: string; timingName?: string | null }>
 ): Promise<{
   eventId: number;
   eventTitle: string;
@@ -968,12 +970,12 @@ export async function detectPdeRacingVelocicatDrivers(
   for (const crew of allCrewsMap.values()) {
     const isVelocicatTeam = /veloci\s*cat/i.test(crew.competitor || "");
 
-    // Busquem tots els pilots coneguts de la nostra BD que encaixin amb aquest equip (pilot o copilot)
+    // Busquem tots els pilots coneguts de la nostra BD que encaixin exactament (per timingName o nom)
     const crewMatchedDrivers: Array<{ id: number; name: string; score: number }> = [];
     for (const kd of knownDrivers) {
-      const score = matchesDriverTarget(crew, kd.name);
-      // Exigim coincidència forta (>= 400: nom + cognom) per evitar falsos positius en detecció automàtica
-      if (score >= 400) {
+      const searchTarget = kd.timingName?.trim() || kd.name;
+      const score = matchesDriverTarget(crew, searchTarget);
+      if (score >= 420) {
         crewMatchedDrivers.push({ id: kd.id, name: kd.name, score });
       }
     }
@@ -1018,7 +1020,7 @@ export async function detectPdeRacingVelocicatDrivers(
  */
 export async function extractPdeRacingMultiDriverTimes(params: {
   eventId: number;
-  drivers: Array<{ id?: number | null; name: string }>;
+  drivers: Array<{ id?: number | null; name: string; timingName?: string | null }>;
   categoryMode?: string | null; // "auto" | "class" | "group" | "<trophyId>"
 }): Promise<PdeMultiExtractionResult> {
   const { eventId, drivers, categoryMode } = params;
@@ -1042,6 +1044,7 @@ export async function extractPdeRacingMultiDriverTimes(params: {
   type ResolvedDriverPlan = {
     driverId: number | null;
     driverName: string;
+    searchName: string;
     matchedClassified: ParsedGeneralRow | null;
     matchedRetired: ParsedRetiredRow | null;
     enrolledEntry: ReturnType<typeof parseAutoritzatsHtml>[number] | null;
@@ -1057,11 +1060,12 @@ export async function extractPdeRacingMultiDriverTimes(params: {
   for (const drv of drivers) {
     const driverId = drv.id != null ? Number(drv.id) : null;
     const driverName = drv.name.trim();
+    const searchName = drv.timingName?.trim() || driverName;
 
     let matchedClassified: ParsedGeneralRow | null = null;
     let bestScore = 0;
     for (const row of scratchClassified) {
-      const s = matchesDriverTarget(row, driverName);
+      const s = matchesDriverTarget(row, searchName);
       if (s > bestScore) {
         bestScore = s;
         matchedClassified = row;
@@ -1071,7 +1075,7 @@ export async function extractPdeRacingMultiDriverTimes(params: {
     let matchedRetired: ParsedRetiredRow | null = null;
     let bestRetScore = 0;
     for (const row of scratchRetired) {
-      const s = matchesDriverTarget(row, driverName);
+      const s = matchesDriverTarget(row, searchName);
       if (s > bestRetScore) {
         bestRetScore = s;
         matchedRetired = row;
@@ -1089,7 +1093,7 @@ export async function extractPdeRacingMultiDriverTimes(params: {
       let matchedEntry: (typeof entries)[number] | null = null;
       let bestAuthScore = 0;
       for (const entry of entries) {
-        const s = matchesDriverTarget(entry, driverName);
+        const s = matchesDriverTarget(entry, searchName);
         if (s > bestAuthScore) {
           bestAuthScore = s;
           matchedEntry = entry;
@@ -1106,6 +1110,7 @@ export async function extractPdeRacingMultiDriverTimes(params: {
         plans.push({
           driverId,
           driverName,
+          searchName,
           matchedClassified: null,
           matchedRetired: null,
           enrolledEntry: matchedEntry,
@@ -1117,6 +1122,7 @@ export async function extractPdeRacingMultiDriverTimes(params: {
         plans.push({
           driverId,
           driverName,
+          searchName,
           matchedClassified: null,
           matchedRetired: null,
           enrolledEntry: null,
@@ -1162,6 +1168,7 @@ export async function extractPdeRacingMultiDriverTimes(params: {
     plans.push({
       driverId,
       driverName,
+      searchName,
       matchedClassified,
       matchedRetired,
       enrolledEntry: null,
@@ -1241,7 +1248,9 @@ export async function extractPdeRacingMultiDriverTimes(params: {
           note:
             scratchClassified.length === 0 && scratchRetired.length === 0
               ? `A ${meta.title} encara no s'han publicat temps cronometrats.`
-              : `No s'ha trobat «${plan.driverName}» a ${meta.title}.`,
+              : plan.searchName !== plan.driverName
+                ? `No s'ha trobat «${plan.driverName}» (cerca: «${plan.searchName}») a ${meta.title}.`
+                : `No s'ha trobat «${plan.driverName}» a ${meta.title}.`,
         });
       }
       continue;

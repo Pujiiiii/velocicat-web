@@ -93,20 +93,30 @@ async function runSyncForSession(
     ? session.driver_ids.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0)
     : [];
 
-  let driverQuery = db.from("drivers").select("id,name");
+  let driverQuery = db.from("drivers").select("id,name,timing_name");
   if (wantedIds.length > 0) {
     driverQuery = driverQuery.in("id", wantedIds);
   } else {
     driverQuery = driverQuery.eq("published", true);
   }
 
-  const { data: driverRows, error: drvErr } = await driverQuery;
+  let { data: driverRows, error: drvErr } = await driverQuery;
+  if (drvErr && /timing_name/i.test(drvErr.message)) {
+    let fallbackQuery = db.from("drivers").select("id,name");
+    fallbackQuery = wantedIds.length > 0 ? fallbackQuery.in("id", wantedIds) : fallbackQuery.eq("published", true);
+    const fb = await fallbackQuery;
+    driverRows = (fb.data || []).map((d) => ({ ...d, timing_name: null }));
+    drvErr = fb.error;
+  }
   if (drvErr) throw new Error(`Error carregant pilots: ${drvErr.message}`);
 
-  const targetDrivers = (driverRows || []).map((d: { id: number; name: string }) => ({
-    id: Number(d.id),
-    name: String(d.name || "").trim(),
-  })).filter((d) => d.name.length > 0);
+  const targetDrivers = (driverRows || [])
+    .map((d: { id: number; name: string; timing_name?: string | null }) => ({
+      id: Number(d.id),
+      name: String(d.name || "").trim(),
+      timingName: d.timing_name ? String(d.timing_name).trim() : null,
+    }))
+    .filter((d) => d.name.length > 0);
 
   if (targetDrivers.length === 0) {
     throw new Error("No hi ha cap pilot seleccionat per rastrejar.");
