@@ -5120,8 +5120,8 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
         {row.privacy_accepted && (
           <span className="rounded bg-green-100 px-2 py-0.5 text-green-800">
             ✓ Privacitat RGPD
-            {row.consent_timestamp
-              ? ` (${new Date(row.consent_timestamp).toLocaleDateString("ca-ES")})`
+            {(row.consent_at || row.consent_timestamp)
+              ? ` (${new Date(row.consent_at || row.consent_timestamp).toLocaleDateString("ca-ES")})`
               : ""}
           </span>
         )}
@@ -5133,7 +5133,7 @@ function CmsSummary({ tab, row, relations }: { tab: Tab; row: Row; relations: Re
             {row.marketing_opt_in ? "📧 Comercial autoritzat" : "Sense comercials"}
           </span>
         )}
-        {row.brevo_synced_at ? (
+        {(row.brevo_synced || row.brevo_synced_at) ? (
           <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
             ✓ Brevo sincronitzat
           </span>

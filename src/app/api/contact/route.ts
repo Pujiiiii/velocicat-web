@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../utils/supabase";
+import { getSupabaseAdminClient } from "../../../utils/supabaseAdmin";
+import { verifyPublicFormRequest } from "../../../utils/antiAbuse";
 import { ConsentSource, syncLeadWithBrevo } from "../../../utils/brevo";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,6 +41,29 @@ export async function POST(request: NextRequest) {
     ? (rawSource as ConsentSource)
     : "formulari_contacte";
 
+  // Protecció anti-bot (Vercel BotID + honeypot + temps mínim + rate limit distribuït)
+  const abuseCheck = await verifyPublicFormRequest(request, body, {
+    route: "contact",
+    email,
+    textFields: [firstName, lastName, subject, message],
+  });
+  if (!abuseCheck.ok) {
+    if (abuseCheck.silentDrop) {
+      return NextResponse.json({
+        success: true,
+        consentAt: new Date().toISOString(),
+        brevo: { configured: false, contactSynced: false, welcomeEmailSent: false },
+      });
+    }
+    return NextResponse.json(
+      { error: abuseCheck.error },
+      {
+        status: abuseCheck.status,
+        ...(abuseCheck.retryAfter ? { headers: { "Retry-After": String(abuseCheck.retryAfter) } } : {}),
+      }
+    );
+  }
+
   // Validacions obligatòries
   if (!privacyAccepted) {
     return NextResponse.json(
@@ -74,7 +99,9 @@ export async function POST(request: NextRequest) {
   const consentAt = new Date().toISOString();
   const fullName = `${firstName}${lastName ? ` ${lastName}` : ""}`.trim().slice(0, 100);
 
-  // 1. Desar a Supabase (intentant primer amb els nous camps CRM/RGPD; fallback segur si la migració SQL encara no s'ha executat)
+  const db = getSupabaseAdminClient() || supabase;
+
+  // 1. Desar a Supabase des del servidor (service_role)
   const extendedPayload = {
     name: fullName,
     last_name: lastName,
@@ -91,7 +118,17 @@ export async function POST(request: NextRequest) {
     consent_source: consentSource,
   };
 
-  let { error: dbError } = await supabase.from("contact_messages").insert(extendedPayload);
+  let insertedId: number | null = null;
+  const { data: insertedRow, error: insertError } = await db
+    .from("contact_messages")
+    .insert(extendedPayload)
+    .select("id")
+    .maybeSingle();
+  let dbError = insertError;
+
+  if (insertedRow?.id) {
+    insertedId = Number(insertedRow.id);
+  }
 
   if (
     dbError &&
@@ -114,7 +151,7 @@ export async function POST(request: NextRequest) {
       .join("\n")
       .slice(0, 4000);
 
-    const fallbackRes = await supabase.from("contact_messages").insert({
+    const fallbackRes = await db.from("contact_messages").insert({
       name: fullName,
       email,
       phone,
@@ -148,6 +185,13 @@ export async function POST(request: NextRequest) {
     consentAt,
     consentSource,
   });
+
+  if (brevoResult.contactSynced && insertedId) {
+    await db
+      .from("contact_messages")
+      .update({ brevo_synced: true })
+      .eq("id", insertedId);
+  }
 
   return NextResponse.json({
     success: true,

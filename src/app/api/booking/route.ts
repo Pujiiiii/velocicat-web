@@ -1,8 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../utils/supabase";
+import { getSupabaseAdminClient } from "../../../utils/supabaseAdmin";
+import { verifyPublicFormRequest } from "../../../utils/antiAbuse";
 import { syncLeadWithBrevo } from "../../../utils/brevo";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const SAFE_BOOKING_ERROR_PATTERNS = [
+  "Cal acceptar la política de privacitat",
+  "Nom no vàlid",
+  "Cognoms no vàlids",
+  "Telèfon no vàlid",
+  "Correu electrònic no vàlid",
+  "Reserva incompleta",
+  "El vehicle no està disponible per a aquesta modalitat",
+  "Aquest vehicle ja està reservat per aquest esdeveniment",
+  "Aquest vehicle particular no està disponible",
+];
+
+function toSafeBookingError(rawMessage?: string | null): string {
+  const msg = String(rawMessage || "").trim();
+  const matched = SAFE_BOOKING_ERROR_PATTERNS.find((prefix) => msg.startsWith(prefix));
+  return matched ? msg : "No s'ha pogut completar la sol·licitud de reserva. Torna-ho a provar.";
+}
 
 function cleanOptionalText(value: unknown, maxLen: number): string | null {
   if (typeof value !== "string") return null;
@@ -28,10 +48,31 @@ export async function POST(request: NextRequest) {
   const province = cleanOptionalText(body.province, 100);
   const eventId = Number(body.eventId);
   const carId = Number(body.carId);
-  const eventName = cleanOptionalText(body.eventName, 160);
-  const carModel = cleanOptionalText(body.carModel, 160);
   const privacyAccepted = body.privacyAccepted === true;
   const marketingOptIn = body.marketingOptIn === true;
+
+  // Protecció anti-bot (Vercel BotID + honeypot + temps mínim + rate limit distribuït)
+  const abuseCheck = await verifyPublicFormRequest(request, body, {
+    route: "booking",
+    email,
+    textFields: [firstName, lastName],
+  });
+  if (!abuseCheck.ok) {
+    if (abuseCheck.silentDrop) {
+      return NextResponse.json({
+        success: true,
+        consentAt: new Date().toISOString(),
+        brevo: { configured: false, contactSynced: false, welcomeEmailSent: false },
+      });
+    }
+    return NextResponse.json(
+      { error: abuseCheck.error },
+      {
+        status: abuseCheck.status,
+        ...(abuseCheck.retryAfter ? { headers: { "Retry-After": String(abuseCheck.retryAfter) } } : {}),
+      }
+    );
+  }
 
   if (!privacyAccepted) {
     return NextResponse.json(
@@ -53,10 +94,18 @@ export async function POST(request: NextRequest) {
   }
 
   const consentAt = new Date().toISOString();
-  const fullName = `${firstName}${lastName ? ` ${lastName}` : ""}`.trim().slice(0, 120);
+  const db = getSupabaseAdminClient() || supabase;
 
-  // 1. Intentar RPC ampliada create_rally_booking_v2 (amb CRM + RGPD); si encara no s'ha executat el SQL, fallback segur a create_rally_booking
-  let rpcResult = await supabase.rpc("create_rally_booking_v2", {
+  // Obtenim els noms reals de la prova i el vehicle directament de BD (evita spoofing al correu oficial)
+  const [evLookup, carLookup] = await Promise.all([
+    db.from("rally_events").select("name").eq("id", eventId).maybeSingle(),
+    db.from("rally_cars").select("model").eq("id", carId).maybeSingle(),
+  ]);
+  const eventName = evLookup.data?.name ? String(evLookup.data.name).trim() : null;
+  const carModel = carLookup.data?.model ? String(carLookup.data.model).trim() : null;
+
+  // 1. Crear reserva via RPC segura des del servidor (service_role)
+  const rpcResult = await db.rpc("create_rally_booking_v2", {
     p_name: firstName,
     p_last_name: lastName,
     p_email: email,
@@ -71,24 +120,10 @@ export async function POST(request: NextRequest) {
     p_consent_source: "formulari_reserva",
   });
 
-  if (
-    rpcResult.error &&
-    (rpcResult.error.code === "PGRST202" ||
-      rpcResult.error.code === "42883" ||
-      rpcResult.error.message.toLowerCase().includes("create_rally_booking_v2"))
-  ) {
-    rpcResult = await supabase.rpc("create_rally_booking", {
-      p_name: fullName,
-      p_phone: phone,
-      p_event_id: eventId,
-      p_car_id: carId,
-    });
-  }
-
   if (rpcResult.error) {
     console.error("Error creant reserva via RPC:", rpcResult.error);
     return NextResponse.json(
-      { error: rpcResult.error.message || "No s'ha pogut completar la sol·licitud de reserva." },
+      { error: toSafeBookingError(rpcResult.error.message) },
       { status: 400 }
     );
   }
@@ -111,6 +146,14 @@ export async function POST(request: NextRequest) {
     eventName,
     carModel,
   });
+
+  const customerId =
+    rpcResult.data && typeof rpcResult.data === "object" && "customer_id" in rpcResult.data
+      ? Number((rpcResult.data as { customer_id?: unknown }).customer_id)
+      : null;
+  if (brevoResult.contactSynced && customerId && Number.isInteger(customerId)) {
+    await db.from("customers").update({ brevo_synced: true }).eq("id", customerId);
+  }
 
   return NextResponse.json({
     success: true,

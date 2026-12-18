@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ConsentCheckboxes from "./ConsentCheckboxes";
 import {
@@ -24,8 +24,14 @@ export function ContactFormFields({
   const [subject, setSubject] = useState<string>(initialSubject || "");
   const [customSubject, setCustomSubject] = useState<string>("");
   const [message, setMessage] = useState<string>(initialMessage || "");
-  const [privacyAccepted, setPrivacyAccepted] = useState(true);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const formStartedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    formStartedAtRef.current = Date.now();
+  }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,6 +68,8 @@ export function ContactFormFields({
       marketingOptIn,
       consentSource:
         subject === "Sol·licitud d'escuderia" ? "formulari_escuderia" : "formulari_contacte",
+      website: honeypot,
+      formStartedAt: formStartedAtRef.current,
     };
 
     try {
@@ -83,8 +91,10 @@ export function ContactFormFields({
       setSubject("");
       setCustomSubject("");
       setMessage("");
-      setPrivacyAccepted(true);
+      setPrivacyAccepted(false);
       setMarketingOptIn(false);
+      setHoneypot("");
+      formStartedAtRef.current = Date.now();
     } catch {
       setErrorMsg("Error de connexió. Torna-ho a provar d'aquí uns segons.");
       setState("error");
@@ -97,6 +107,20 @@ export function ContactFormFields({
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-2xl bg-gray-950 p-5 text-white shadow-xl sm:p-7">
+      {/* Camp honeypot ocult per atrapar bots automatitzats */}
+      <div className="sr-only" aria-hidden="true">
+        <label htmlFor="contact-website">Lloc web</label>
+        <input
+          id="contact-website"
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="contact-firstName" className={labelClass}>

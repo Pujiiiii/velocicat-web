@@ -231,7 +231,15 @@ export default function RallyCalendar({
   const [bookingPhone, setBookingPhone] = useState("");
   const [bookingPrivacyAccepted, setBookingPrivacyAccepted] = useState(false);
   const [bookingMarketingOptIn, setBookingMarketingOptIn] = useState(false);
+  const [bookingHoneypot, setBookingHoneypot] = useState("");
+  const bookingOpenedAtRef = useRef<number>(0);
   const [bookingErrorMsg, setBookingErrorMsg] = useState("");
+
+  useEffect(() => {
+    if (bookingModalOpen) {
+      bookingOpenedAtRef.current = Date.now();
+    }
+  }, [bookingModalOpen]);
   const [bookingStatus, setBookingStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
 
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -439,6 +447,7 @@ export default function RallyCalendar({
     setBookingPhone("");
     setBookingPrivacyAccepted(false);
     setBookingMarketingOptIn(false);
+    setBookingHoneypot("");
   };
 
   const submitBooking = async (e: FormEvent) => {
@@ -462,6 +471,8 @@ export default function RallyCalendar({
           carModel: bookingCar.model,
           privacyAccepted: bookingPrivacyAccepted,
           marketingOptIn: bookingMarketingOptIn,
+          website: bookingHoneypot,
+          formStartedAt: bookingOpenedAtRef.current || undefined,
         }),
       });
       const result = await res.json().catch(() => ({}));
@@ -1199,6 +1210,20 @@ export default function RallyCalendar({
               </div>
             ) : (
               <form onSubmit={submitBooking} className="flex flex-col gap-3.5">
+                {/* Camp honeypot ocult per atrapar bots automatitzats */}
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="cal-booking-website">Lloc web</label>
+                  <input
+                    id="cal-booking-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={bookingHoneypot}
+                    onChange={(e) => setBookingHoneypot(e.target.value)}
+                  />
+                </div>
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label

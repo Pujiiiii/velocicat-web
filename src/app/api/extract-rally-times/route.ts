@@ -1,3 +1,5 @@
+import dns from "node:dns/promises";
+import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../utils/supabase";
 import {
@@ -48,36 +50,109 @@ async function verifyAdminRequest(req: NextRequest): Promise<NextResponse | null
   return null;
 }
 
-// Bloqueja adreces locals o privades per evitar SSRF
+const MAX_EXTERNAL_HTML_BYTES = 2 * 1024 * 1024; // 2 MB màxim
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const clean = ip.trim().toLowerCase();
+  if (clean.startsWith("::ffff:")) {
+    return isPrivateOrReservedIp(clean.slice(7));
+  }
+  const version = net.isIP(clean);
+  if (version === 4) {
+    const parts = clean.split(".").map((n) => Number.parseInt(n, 10));
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) || // CGNAT 100.64.0.0/10
+      (a === 169 && b === 254) || // Link-local / cloud metadata
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224 // Multicast / reserved
+    );
+  }
+  if (version === 6) {
+    return (
+      clean === "::" ||
+      clean === "::1" ||
+      clean.startsWith("fc") ||
+      clean.startsWith("fd") ||
+      clean.startsWith("fe8") ||
+      clean.startsWith("fe9") ||
+      clean.startsWith("fea") ||
+      clean.startsWith("feb") ||
+      clean.startsWith("ff")
+    );
+  }
+  return true;
+}
+
+// Bloqueja adreces locals o privades per evitar SSRF (incloent comprovació DNS)
 function isBlockedHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
   if (
+    !host ||
     host === "localhost" ||
     host === "0.0.0.0" ||
     host === "::1" ||
     host.endsWith(".local") ||
-    host.endsWith(".internal")
+    host.endsWith(".internal") ||
+    host.endsWith(".localhost")
   ) {
     return true;
   }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 192 && b === 168) ||
-      (a === 172 && b >= 16 && b <= 31)
-    ) {
-      return true;
-    }
-  }
-  if (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80")) {
-    return true;
+  if (net.isIP(host)) {
+    return isPrivateOrReservedIp(host);
   }
   return false;
+}
+
+async function resolvesToBlockedIp(hostname: string): Promise<boolean> {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (isBlockedHost(host)) return true;
+  if (net.isIP(host)) return isPrivateOrReservedIp(host);
+  try {
+    const records = await dns.lookup(host, { all: true });
+    if (!records.length) return true;
+    return records.some((rec) => isPrivateOrReservedIp(rec.address));
+  } catch {
+    return true;
+  }
+}
+
+async function readTextWithLimit(response: Response, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > maxBytes) {
+    throw new Error("BODY_TOO_LARGE");
+  }
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const fallback = await response.text();
+    if (Buffer.byteLength(fallback, "utf8") > maxBytes) throw new Error("BODY_TOO_LARGE");
+    return fallback;
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => null);
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
 }
 
 function formatOrdinalCa(pos: number): string {
@@ -174,10 +249,10 @@ function heuristicRallyExtractor(
       }
     }
 
-    const allMatch = nameParts.every((part) => new RegExp(`\\b${part}\\b`, "i").test(normLine));
+    const allMatch = nameParts.every((part) => new RegExp(`\\b${escapeRegex(part)}\\b`, "i").test(normLine));
     const surname = nameParts[nameParts.length - 1];
     const matchesDriver =
-      allMatch || (surname.length >= 4 && new RegExp(`\\b${surname}\\b`, "i").test(normLine));
+      allMatch || (surname.length >= 4 && new RegExp(`\\b${escapeRegex(surname)}\\b`, "i").test(normLine));
 
     if (matchesDriver) {
       const stageKey = currentStage.toUpperCase();
@@ -303,11 +378,14 @@ ${rawText.slice(0, 40000)}
   const timeoutId = setTimeout(() => controller.abort(), 16000);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
       {
         method: "POST",
         signal: controller.signal,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
@@ -591,7 +669,7 @@ export async function POST(req: NextRequest) {
         if (!["http:", "https:"].includes(parsedUrl.protocol)) {
           return NextResponse.json({ error: "La URL ha de ser http o https." }, { status: 400 });
         }
-        if (isBlockedHost(parsedUrl.hostname)) {
+        if (await resolvesToBlockedIp(parsedUrl.hostname)) {
           return NextResponse.json({ error: "Aquesta adreça no està permesa per seguretat." }, { status: 400 });
         }
         const requestHost = (req.headers.get("host") || "").split(":")[0].toLowerCase();
@@ -622,6 +700,7 @@ export async function POST(req: NextRequest) {
       try {
         const response = await fetch(cleanUrl, {
           signal: controller.signal,
+          redirect: "error",
           headers: {
             "User-Agent":
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -638,7 +717,7 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        const html = await response.text();
+        const html = await readTextWithLimit(response, MAX_EXTERNAL_HTML_BYTES);
         const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
         if (titleMatch) pageTitle = titleMatch[1].trim();
 
@@ -651,8 +730,14 @@ export async function POST(req: NextRequest) {
             { status: 504 }
           );
         }
+        if (fetchErr instanceof Error && fetchErr.message === "BODY_TOO_LARGE") {
+          return NextResponse.json(
+            { error: "La resposta de la web de cronometratge supera el límit màxim permès (2 MB)." },
+            { status: 413 }
+          );
+        }
         return NextResponse.json(
-          { error: "No s'ha pogut connectar amb la URL indicada. Comprova l'enllaç o enganxa el text manualment." },
+          { error: "No s'ha pogut connectar amb la URL indicada (o conté redireccions no permeses). Comprova l'enllaç directe o enganxa el text manualment." },
           { status: 502 }
         );
       }
@@ -709,7 +794,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("Error al servidor extract-rally-times:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Error intern del servidor analitzant els temps." },
+      { error: "Error intern del servidor analitzant els temps." },
       { status: 500 }
     );
   }

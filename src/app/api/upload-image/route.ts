@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
       size: image.size,
     });
     return NextResponse.json({
-      error: `No s'ha pogut desar la imatge a Supabase Storage: ${uploadError.message}`,
+      error: "No s'ha pogut desar la imatge al servidor d'emmagatzematge.",
     }, { status: 502 });
   }
 

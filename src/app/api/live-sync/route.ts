@@ -324,7 +324,8 @@ export async function GET(req: NextRequest) {
           tableMissing: true,
         });
       }
-      return NextResponse.json({ active: false, synced: false, error: error.message }, { status: 500 });
+      console.error("Error llegint live_tracking_sessions a GET /api/live-sync:", error);
+      return NextResponse.json({ active: false, synced: false, error: "Error consultant el seguiment en directe." }, { status: 500 });
     }
 
     const activeSessions = (sessions || []) as unknown as TrackingSessionRow[];
@@ -341,13 +342,11 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Comprovem si arriba un cron secret explícit per forçar comprovació (si volgués saltar el throttle)
+    // Comprovem si arriba un cron secret explícit per capçalera Authorization (evita secrets en URL/logs)
     const cronSecret = process.env.LIVE_SYNC_SECRET?.trim();
-    const providedSecret =
-      req.nextUrl.searchParams.get("secret")?.trim() ||
-      (req.headers.get("authorization")?.startsWith("Bearer ")
-        ? req.headers.get("authorization")!.slice(7).trim()
-        : "");
+    const providedSecret = req.headers.get("authorization")?.startsWith("Bearer ")
+      ? req.headers.get("authorization")!.slice(7).trim()
+      : "";
     const bypassThrottle =
       Boolean(cronSecret && providedSecret && cronSecret === providedSecret) &&
       req.nextUrl.searchParams.get("force") === "1";
@@ -413,7 +412,7 @@ export async function GET(req: NextRequest) {
   } catch (err: unknown) {
     console.error("Error a GET /api/live-sync:", err);
     return NextResponse.json(
-      { active: false, synced: false, error: err instanceof Error ? err.message : "Error intern" },
+      { active: false, synced: false, error: "Error intern del servidor." },
       { status: 500 }
     );
   }
